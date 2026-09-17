@@ -1,0 +1,29 @@
+# Virtual environment
+venv/
+
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+
+# SQLite database
+*.db
+
+# Student face images
+recognition/known_faces/
+
+# Captured camera images
+camera/captured_images/
+
+# Trained OpenCV model
+recognition/trainer.yml
+
+# Environment variables / secrets
+.env
+
+# IDE files
+.vscode/
+.idea/
+
+# Windows files
+Thumbs.db
