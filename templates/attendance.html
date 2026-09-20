@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Attendance - AI Attendance System</title>
+
+    <link
+        rel="stylesheet"
+        href="{{ url_for('static', filename='css/style.css') }}"
+    >
+</head>
+
+<body>
+
+<div class="container">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            {% for category, message in messages %}
+                <div class="alert alert-{{ category }}">
+                    {{ message }}
+                </div>
+            {% endfor %}
+        {% endif %}
+    {% endwith %}
+
+    <div class="page-header">
+        <h1>Attendance</h1>
+        <p>Start an AI-powered attendance session using face recognition.</p>
+    </div>
+
+    <div class="attendance-start-card">
+
+        <h2>Start Attendance Session</h2>
+
+        <p>
+            Click the button below to start the camera and begin
+            recognizing registered students.
+        </p>
+
+        <form method="POST">
+
+            <button
+                type="submit"
+                class="btn btn-primary"
+            >
+                Start Attendance
+            </button>
+
+        </form>
+
+    </div>
+
+    {% if records %}
+
+        <div class="attendance-results">
+
+            <div class="page-header">
+                <h2>Attendance Results</h2>
+                <p>Results for the completed attendance session.</p>
+            </div>
+
+            <div class="summary-container">
+
+                <div class="summary-card">
+                    <h3>Session ID</h3>
+                    <p>{{ session_id }}</p>
+                </div>
+
+                <div class="summary-card">
+                    <h3>Total Students</h3>
+                    <p>{{ records|length }}</p>
+                </div>
+
+                <div class="summary-card">
+                    <h3>Present</h3>
+                    <p>
+                        {{ records|selectattr("status", "equalto", "Present")|list|length }}
+                    </p>
+                </div>
+
+                <div class="summary-card">
+                    <h3>Absent</h3>
+                    <p>
+                        {{ records|selectattr("status", "equalto", "Absent")|list|length }}
+                    </p>
+                </div>
+
+            </div>
+
+            <div class="table-container">
+
+                <table class="report-table">
+
+                    <thead>
+                        <tr>
+                            <th>Student ID</th>
+                            <th>Name</th>
+                            <th>Status</th>
+                            <th>Time</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+
+                        {% for record in records %}
+
+                        <tr>
+
+                            <td>{{ record["student_code"] }}</td>
+
+                            <td>{{ record["name"] }}</td>
+
+                            <td>
+                                <span class="attendance-status {{ record['status']|lower }}">
+                                    {{ record["status"] }}
+                                </span>
+                            </td>
+
+                            <td>{{ record["timestamp"] }}</td>
+
+                        </tr>
+
+                        {% endfor %}
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        </div>
+
+    {% endif %}
+
+    <div class="page-actions">
+
+        <a
+            href="/attendance/history"
+            class="btn btn-secondary"
+        >
+            View Attendance History
+        </a>
+
+        <a
+            href="/dashboard"
+            class="btn btn-secondary"
+        >
+            Back to Dashboard
+        </a>
+
+    </div>
+
+</div>
+
+</body>
+</html>

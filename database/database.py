@@ -1,0 +1,539 @@
+import sqlite3
+import os
+
+DATABASE_PATH = os.path.join(os.path.dirname(__file__), "attendance.db")
+
+def get_connection():
+    connection = sqlite3.connect(DATABASE_PATH)
+    connection.row_factory = sqlite3.Row
+    connection.execute("PRAGMA foreign_keys = ON")
+    return connection
+
+def get_user_by_username(username):
+    connection = get_connection()
+    cursor = connection.cursor()
+
+    cursor.execute(""" 
+        SELECT*
+        FROM users 
+        WHERE username = ?
+""",(username,))
+    user = cursor.fetchone()
+    connection.close()
+    return user
+
+def initialize_database():
+    connection = get_connection()
+    cursor = connection.cursor()
+
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS users (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            username TEXT NOT NULL UNIQUE,
+            password_hash TEXT NOT NULL,
+            role TEXT NOT NULL DEFAULT 'admin',
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+  """)
+
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS students (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            student_id TEXT NOT NULL UNIQUE,
+            name TEXT NOT NULL,
+            department TEXT,
+            semester INTEGER,
+            course_code TEXT,
+            active INTEGER NOT NULL DEFAULT 1,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+  """)
+
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS attendance_sessions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            date TEXT NOT NULL,
+            start_time TEXT NOT NULL,
+            end_time TEXT,
+            status TEXT NOT NULL DEFAULT 'active'
+        )
+  """)
+
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS attendance (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            session_id INTEGER NOT NULL,
+            student_id INTEGER NOT NULL,
+            status TEXT NOT NULL,
+            timestamp TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+            FOREIGN KEY (session_id)
+                REFERENCES attendance_sessions(id),
+
+            FOREIGN KEY (student_id)
+                REFERENCES students(id),
+
+            UNIQUE(session_id, student_id)
+        )
+  """)
+    connection.commit()
+    connection.close()
+
+def add_student(student_id, name, department=None, semester=None, course_code=None):
+    connection = get_connection()
+    try: 
+        cursor = connection.cursor()
+
+        cursor.execute("""
+            INSERT INTO students (
+            student_id,
+            name,
+            department,
+            semester,
+            course_code
+            )
+            VALUES (?,?,?,?,?)
+    """,(
+        student_id,
+        name,
+        department,
+        semester,
+        course_code
+    ))
+
+        connection.commit()
+        student_database_id = cursor.lastrowid
+        return student_database_id
+    finally:
+        connection.close()
+
+def get_all_students():
+    connection = get_connection()
+    cursor =connection.cursor()
+
+    cursor.execute("""
+        SELECT * 
+        FROM students 
+        WHERE active = 1
+        ORDER BY name
+ """)
+    students = cursor.fetchall()
+    connection.close()
+    return students
+
+def get_archived_students():
+    connection = get_connection()
+    cursor = connection.cursor()
+
+    cursor.execute(""" 
+        SELECT *
+        FROM students 
+        WHERE active = 0
+        ORDER BY name
+""")
+    students = cursor.fetchall()
+    connection.close()
+    return students
+
+def get_student(student_database_id):
+    connection = get_connection()
+    cursor=connection.cursor()
+
+    cursor.execute("""
+        SELECT * FROM students 
+        where id =?
+ """, (student_database_id,))
+    student = cursor.fetchone()
+    connection.close()
+    return student
+
+def get_student_by_student_id(student_id):
+    connection = get_connection()
+    cursor = connection.cursor()
+    cursor.execute(""" 
+        SELECT * FROM students
+        WHERE student_id=?
+""",(student_id,))
+    student = cursor.fetchone()
+    connection.close()
+
+    return student
+
+def get_student_by_id(student_database_id):
+    connection = get_connection()
+    cursor = connection.cursor()
+
+    cursor.execute(""" 
+        SELECT *
+        FROM students
+        WHERE id = ?
+""",(student_database_id,))
+    student = cursor.fetchone()
+    connection.close()
+    return student
+
+def update_student(
+        student_database_id,
+        student_id,
+        name,
+        department=None,
+        semester=None,
+        course_code=None
+):
+    connection = get_connection()
+    cursor = connection.cursor()
+
+    cursor.execute("""
+        UPDATE students 
+        SET 
+            student_id = ?,
+            name = ?,
+            department = ?,
+            semester = ?,
+            course_code = ?
+        WHERE id = ?
+ """, (
+     student_id,
+     name,
+     department,
+     semester,
+     course_code,
+     student_database_id
+ ))
+
+    connection.commit()
+    connection.close()
+
+def deactivate_student(student_database_id):
+    connection = get_connection()
+    cursor = connection.cursor()
+
+    cursor.execute(""" 
+        UPDATE students
+        SET active = 0
+        WHERE id =?
+""",(student_database_id,))
+    connection.commit()
+    connection.close()
+
+def reactivate_student(student_database_id):
+    connection = get_connection()
+    cursor = connection.cursor()
+
+    cursor.execute(""" 
+        UPDATE students 
+        SET active = 1
+        WHERE id = ?
+""", (student_database_id,))
+    connection.commit()
+    connection.close()
+
+def delete_student(student_database_id):
+    connection = get_connection()
+    cursor = connection.cursor()
+    cursor.execute(""" 
+        DELETE FROM students 
+        WHERE id = ?
+""",(student_database_id,))
+
+    connection.commit()
+    connection.close()
+
+def create_attendance_session(date, start_time):
+    connection = get_connection()
+    cursor = connection.cursor()
+
+    cursor.execute(""" 
+        INSERT INTO attendance_sessions (
+        date,
+        start_time,
+        status
+        )
+        VALUES (?,?,'active')
+""",(
+    date, 
+    start_time
+))
+    connection.commit()
+    session_id = cursor.lastrowid
+    connection.close()
+
+    return session_id
+
+def get_attendance_session(session_id):
+    connection = get_connection()
+    cursor = connection.cursor()
+    cursor.execute(""" 
+        SELECT * 
+        FROM attendance_sessions
+        WHERE id = ?
+""", (session_id,))
+    session = cursor.fetchone()
+    connection.close()
+    return session
+
+def get_all_attendance_sessions():
+    connection = get_connection()
+    cursor = connection.cursor()
+    cursor.execute(""" 
+        SELECT * 
+        FROM attendance_sessions
+        ORDER BY date DESC, start_time DESC
+""")
+    sessions = cursor.fetchall()
+    connection.close()
+    return sessions
+
+def get_student_count():
+    connection = get_connection()
+    cursor = connection.cursor()
+    cursor.execute(
+        """ SELECT COUNT(*) AS total 
+        FROM students
+        """
+    )
+    result = cursor.fetchone()
+    connection.close()
+    return result["total"]
+
+def get_attendance_session_count():
+    connection = get_connection()
+    cursor = connection.cursor()
+
+    cursor.execute(
+        """ SELECT COUNT (*) AS total
+        FROM attendance_sessions
+        """
+    )
+    result = cursor.fetchone()
+    connection.close()
+    return result["total"]
+
+def complete_attendance_session(session_id, end_time):
+    connection = get_connection()
+    cursor = connection.cursor()
+    cursor.execute("""
+        UPDATE attendance_sessions 
+        SET 
+            end_time = ?,
+            status = 'completed'
+        WHERE id = ?
+""",(
+    end_time, 
+    session_id
+))
+    connection.commit()
+    connection.close()
+
+def complete_all_active_sessions(end_time):
+    connection = get_connection()
+    cursor = connection.cursor()
+
+    cursor.execute(""" 
+        UPDATE attendance_sessions
+        SET end_time =?, status = 'completed'
+        WHERE status = 'active'
+""",(end_time,))
+
+    connection.commit()
+    connection.close()
+
+def delete_attendance_session(session_id):
+    connection = get_connection()
+    cursor = connection.cursor()
+    cursor.execute(""" 
+        DELETE FROM attendance_sessions
+        WHERE id=?
+""", (session_id,))
+    connection.commit()
+    connection.close()
+
+def mark_attendance(session_id, student_id, status):
+    from datetime import datetime
+    connection = get_connection()
+    cursor = connection.cursor()
+    cursor.execute(""" 
+        INSERT OR IGNORE INTO attendance(
+        session_id,
+        student_id,
+        status,
+        timestamp
+        )
+        VALUES(?,?,?,?)
+""",(
+    session_id,
+    student_id,
+    status,
+    datetime.now()
+))
+    connection.commit()
+    attendance_id = cursor.lastrowid
+    connection.close()
+
+    return attendance_id
+
+def get_attendance_for_session(session_id):
+    connection = get_connection()
+    cursor = connection.cursor()
+    cursor.execute(""" 
+        SELECT 
+            attendance.id,
+            attendance.session_id,
+            attendance.student_id,
+            students.student_id AS student_code,
+            students.name,
+            attendance.status,
+            attendance.timestamp
+        FROM attendance
+        JOIN students
+            ON attendance.student_id = students.id
+        WHERE attendance.session_id=?
+        ORDER BY attendance.timestamp
+""",(session_id,))
+    attendance_records = cursor.fetchall()
+    connection.close()
+    return attendance_records
+
+def get_attendance_for_student(student_id):
+    connection = get_connection()
+    cursor = connection.cursor()
+
+    cursor.execute("""
+        SELECT
+            attendance.id,
+            attendance.session_id,
+            attendance.student_id,
+            students.student_id AS student_code,
+            students.name,
+            attendance.status,
+            attendance.timestamp,
+            attendance_sessions.date,
+            attendance_sessions.start_time,
+            attendance_sessions.end_time
+        FROM attendance
+        JOIN students
+            ON attendance.student_id = students.id
+        JOIN attendance_sessions
+            ON attendance.session_id = attendance_sessions.id
+        WHERE attendance.student_id = ?
+        ORDER BY attendance.timestamp
+    """, (student_id,))
+
+    attendance_records = cursor.fetchall()
+    connection.close()
+
+    return attendance_records
+
+def get_student_attendance_summary(student_id):
+    connection = get_connection()
+    cursor = connection.cursor()
+
+    cursor.execute(""" 
+        SELECT
+            COUNT(*) AS total_classes,
+            COALESCE(SUM(CASE WHEN status = 'Present' THEN 1 ELSE 0 END),0) AS present_count,
+            COALESCE(SUM(CASE WHEN status = 'Absent' THEN 1 ELSE 0 END),0) AS absent_count
+        FROM attendance
+        WHERE student_id = ?
+""",(student_id,))
+    summary = cursor.fetchone()
+    connection.close()
+    return summary
+
+def delete_attendance_for_session(session_id):
+    connection = get_connection()
+    cursor = connection.cursor()
+
+    cursor.execute(""" 
+        DELETE FROM attendance
+        WHERE session_id =? 
+""",(session_id,))
+
+    connection.commit()
+    connection.close()
+
+from datetime import datetime
+
+def mark_absent_students(session_id):
+    connection = get_connection()
+    cursor = connection.cursor()
+    cursor.execute(
+        """SELECT id 
+        FROM students
+        WHERE active = 1 
+        AND id NOT IN (
+            SELECT student_id
+            FROM attendance
+            WHERE session_id=?
+            )
+            """,
+            (session_id,))
+    absent_students = cursor.fetchall()
+    for student in absent_students:
+        cursor.execute(""" 
+            INSERT INTO attendance(
+                session_id,
+                student_id,
+                status,
+                timestamp
+                )
+                VALUES(?,?,?,?)
+""", (session_id, student["id"], "Absent", datetime.now()))
+    connection.commit()
+    connection.close()
+
+def get_attendance_counts_for_session(session_id):
+    connection = get_connection()
+    cursor = connection.cursor()
+
+    cursor.execute(
+        """ SELECT
+                COUNT(*) AS total,
+                COALESCE(SUM(CASE WHEN status = 'Present' THEN 1 ELSE 0 END),0) AS present,
+                COALESCE(SUM(CASE WHEN status = 'Absent' THEN 1 ELSE 0 END),0) AS absent
+            FROM attendance
+            WHERE session_id = ?
+""",(session_id,))
+    result = cursor.fetchone()
+    connection.close()
+    return result
+
+def get_today_attendance_session_count():
+    from datetime import datetime
+    today = datetime.now().strftime("%Y-%m-%d")
+
+    connection = get_connection()
+    cursor = connection.cursor()
+
+    cursor.execute(
+        """ SELECT COUNT(*) AS total 
+        FROM attendance_sessions
+        WHERE date = ? 
+        """,
+    (today,))
+    result = cursor.fetchone()
+    connection.close()
+    return result["total"]
+
+def get_overall_attendance_total():
+    connection = get_connection()
+    cursor = connection.cursor()
+
+    cursor.execute(
+        """ 
+        SELECT
+            COUNT(*) AS total_records,
+            COALESCE(SUM(CASE WHEN status = 'Present' THEN 1 ELSE 0 END),0) AS present,
+            COALESCE(SUM(CASE WHEN status = 'Absent' THEN 1 ELSE 0 END), 0) AS absent
+        FROM attendance
+""" 
+    )
+    result = cursor.fetchone()
+    connection.close()
+    return result
+
+
+if __name__ == "__main__":
+    initialize_database()
+    print("Database initialized successfully.")
+    print(f"Database location: {DATABASE_PATH}")

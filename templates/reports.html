@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Attendance Reports - AI Attendance System</title>
+
+    <link
+        rel="stylesheet"
+        href="{{ url_for('static', filename='css/style.css') }}"
+    >
+</head>
+
+<body>
+
+<div class="container">
+
+    <div class="page-header">
+        <h1>Attendance Reports</h1>
+        <p>
+            Overview of attendance sessions and student attendance performance.
+        </p>
+    </div>
+
+    <!-- Overall Attendance Summary -->
+
+    <div class="summary-container">
+
+        <div class="summary-card">
+            <h3>Total Sessions</h3>
+            <p>{{ sessions|length }}</p>
+        </div>
+
+        <div class="summary-card">
+            <h3>Total Records</h3>
+            <p>{{ overall_totals["total_records"] }}</p>
+        </div>
+
+        <div class="summary-card">
+            <h3>Total Present</h3>
+            <p>{{ overall_totals["present"] }}</p>
+        </div>
+
+        <div class="summary-card">
+            <h3>Total Absent</h3>
+            <p>{{ overall_totals["absent"] }}</p>
+        </div>
+
+        <div class="summary-card">
+            <h3>Attendance Percentage</h3>
+            <p>
+                {{ "%.2f"|format(attendance_percentage) }}%
+            </p>
+        </div>
+
+    </div>
+
+
+    <!-- Session Reports -->
+
+    <div class="report-section">
+
+        <div class="page-header">
+            <h2>Attendance Sessions</h2>
+            <p>
+                Review attendance results for each recorded session.
+            </p>
+        </div>
+
+        {% if sessions %}
+
+            <div class="table-container">
+
+                <table class="report-table">
+
+                    <thead>
+                        <tr>
+                            <th>Session ID</th>
+                            <th>Date</th>
+                            <th>Start Time</th>
+                            <th>End Time</th>
+                            <th>Status</th>
+                            <th>Present</th>
+                            <th>Absent</th>
+                            <th>Details</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+
+                        {% for attendance_session in sessions %}
+
+                        <tr>
+
+                            <td>
+                                <strong>
+                                    #{{ attendance_session["id"] }}
+                                </strong>
+                            </td>
+
+                            <td>
+                                {{ attendance_session["date"] }}
+                            </td>
+
+                            <td>
+                                {{ attendance_session["start_time"] }}
+                            </td>
+
+                            <td>
+                                {{ attendance_session["end_time"] or "-" }}
+                            </td>
+
+                            <td>
+                                <span class="session-status {{ attendance_session['status']|lower }}">
+                                    {{ attendance_session["status"] }}
+                                </span>
+                            </td>
+
+                            <td class="present-count">
+                                {{ session_counts[attendance_session["id"]]["present"] }}
+                            </td>
+
+                            <td class="absent-count">
+                                {{ session_counts[attendance_session["id"]]["absent"] }}
+                            </td>
+
+                            <td>
+                                <a
+                                    href="{{ url_for('attendance_history_detail', session_id=attendance_session['id']) }}"
+                                    class="btn btn-secondary btn-small"
+                                >
+                                    View Details
+                                </a>
+                            </td>
+
+                        </tr>
+
+                        {% endfor %}
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        {% else %}
+
+            <div class="empty-state">
+
+                <h3>No Attendance Sessions</h3>
+
+                <p>
+                    There are no attendance sessions to display yet.
+                </p>
+
+            </div>
+
+        {% endif %}
+
+    </div>
+
+
+    <!-- Student Attendance Summary -->
+
+    <div class="report-section">
+
+        <div class="page-header">
+            <h2>Student Attendance Summary</h2>
+            <p>
+                Attendance statistics for currently active students.
+            </p>
+        </div>
+
+        {% if students %}
+
+            <div class="table-container">
+
+                <table class="report-table">
+
+                    <thead>
+                        <tr>
+                            <th>Student ID</th>
+                            <th>Name</th>
+                            <th>Total Classes</th>
+                            <th>Present</th>
+                            <th>Absent</th>
+                            <th>Attendance Percentage</th>
+                            <th>Details</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+
+                        {% for student in students %}
+
+                        <tr>
+
+                            <td>
+                                {{ student["student_id"] }}
+                            </td>
+
+                            <td>
+                                <strong>
+                                    {{ student["name"] }}
+                                </strong>
+                            </td>
+
+                            <td>
+                                {{ student_summaries[student["id"]]["total_classes"] }}
+                            </td>
+
+                            <td class="present-count">
+                                {{ student_summaries[student["id"]]["present_count"] }}
+                            </td>
+
+                            <td class="absent-count">
+                                {{ student_summaries[student["id"]]["absent_count"] }}
+                            </td>
+
+                            <td>
+                                <strong>
+                                    {{ "%.2f"|format(student_summaries[student["id"]]["attendance_percentage"]) }}%
+                                </strong>
+                            </td>
+
+                            <td>
+                                <a
+                                    href="{{ url_for('student_attendance_history', student_id=student['id']) }}"
+                                    class="btn btn-secondary btn-small"
+                                >
+                                    View Attendance
+                                </a>
+                            </td>
+
+                        </tr>
+
+                        {% endfor %}
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        {% else %}
+
+            <div class="empty-state">
+
+                <h3>No Active Students</h3>
+
+                <p>
+                    There are currently no active students to report.
+                </p>
+
+            </div>
+
+        {% endif %}
+
+    </div>
+
+
+    <!-- Navigation -->
+
+    <div class="page-actions">
+
+        <a
+            href="{{ url_for('attendance_history') }}"
+            class="btn btn-secondary"
+        >
+            Attendance History
+        </a>
+
+        <a
+            href="{{ url_for('dashboard') }}"
+            class="btn btn-secondary"
+        >
+            Back to Dashboard
+        </a>
+
+    </div>
+
+</div>
+
+</body>
+</html>

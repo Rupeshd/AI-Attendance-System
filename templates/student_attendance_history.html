@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>
+        {{ student["name"] }} - Attendance History
+    </title>
+
+    <link
+        rel="stylesheet"
+        href="{{ url_for('static', filename='css/style.css') }}"
+    >
+</head>
+
+<body>
+
+<div class="container">
+
+    <div class="page-header">
+        <h1>Student Attendance History</h1>
+        <p>
+            Detailed attendance history for {{ student["name"] }}.
+        </p>
+    </div>
+
+
+    <!-- Student Information -->
+
+    <div class="student-history-card">
+
+        <h2>{{ student["name"] }}</h2>
+
+        <div class="student-history-details">
+
+            <p>
+                <strong>Student ID:</strong>
+                {{ student["student_id"] }}
+            </p>
+
+            {% if student["department"] %}
+            <p>
+                <strong>Department:</strong>
+                {{ student["department"] }}
+            </p>
+            {% endif %}
+
+            {% if student["semester"] %}
+            <p>
+                <strong>Semester:</strong>
+                {{ student["semester"] }}
+            </p>
+            {% endif %}
+
+            {% if student["course_code"] %}
+            <p>
+                <strong>Course:</strong>
+                {{ student["course_code"] }}
+            </p>
+            {% endif %}
+
+        </div>
+
+    </div>
+
+
+    <!-- Attendance History -->
+
+    <div class="report-section">
+
+        <div class="page-header">
+            <h2>Attendance Records</h2>
+            <p>
+                Attendance records for each session.
+            </p>
+        </div>
+
+        {% if records %}
+
+            <div class="table-container">
+
+                <table class="report-table">
+
+                    <thead>
+                        <tr>
+                            <th>Session ID</th>
+                            <th>Date</th>
+                            <th>Start Time</th>
+                            <th>End Time</th>
+                            <th>Status</th>
+                            <th>Timestamp</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+
+                        {% for record in records %}
+
+                        <tr>
+
+                            <td>
+                                <strong>
+                                    #{{ record["session_id"] }}
+                                </strong>
+                            </td>
+
+                            <td>
+                                {{ record["date"] }}
+                            </td>
+
+                            <td>
+                                {{ record["start_time"] }}
+                            </td>
+
+                            <td>
+                                {{ record["end_time"] or "-" }}
+                            </td>
+
+                            <td>
+                                <span class="attendance-status {{ record['status']|lower }}">
+                                    {{ record["status"] }}
+                                </span>
+                            </td>
+
+                            <td>
+                                {{ record["timestamp"] }}
+                            </td>
+
+                        </tr>
+
+                        {% endfor %}
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        {% else %}
+
+            <div class="empty-state">
+
+                <h3>No Attendance Records</h3>
+
+                <p>
+                    No attendance records were found for this student.
+                </p>
+
+            </div>
+
+        {% endif %}
+
+    </div>
+
+
+    <!-- Navigation -->
+
+    <div class="page-actions">
+
+        <a
+            href="{{ url_for('reports') }}"
+            class="btn btn-secondary"
+        >
+            Back to Reports
+        </a>
+
+        <a
+            href="{{ url_for('archived_students') }}"
+            class="btn btn-secondary"
+        >
+            Archived Students
+        </a>
+
+        <a
+            href="{{ url_for('dashboard') }}"
+            class="btn btn-secondary"
+        >
+            Back to Dashboard
+        </a>
+
+    </div>
+
+</div>
+
+</body>
+</html>

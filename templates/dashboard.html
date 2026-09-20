@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Dashboard - AI Attendance System</title>
+
+    <link
+        rel="stylesheet"
+        href="{{ url_for('static', filename='css/style.css') }}"
+    >
+</head>
+
+<body>
+
+<div class="container">
+
+    <div class="dashboard-header">
+        <div>
+            <h1>AI Attendance System</h1>
+            <p>Welcome, <strong>{{ username }}</strong>!</p>
+        </div>
+
+        <a href="/logout" class="btn btn-danger">
+            Logout
+        </a>
+    </div>
+
+    <div class="page-header">
+        <h2>Dashboard</h2>
+        <p>Overview of your attendance system.</p>
+    </div>
+
+    <div class="summary-container">
+
+        <div class="summary-card">
+            <h3>Active Students</h3>
+            <p>{{ student_count }}</p>
+        </div>
+
+        <div class="summary-card">
+            <h3>Total Sessions</h3>
+            <p>{{ session_count }}</p>
+        </div>
+
+        <div class="summary-card">
+            <h3>Today's Sessions</h3>
+            <p>{{ today_session_count }}</p>
+        </div>
+
+    </div>
+
+    <div class="dashboard-section">
+
+        <h2>Quick Actions</h2>
+
+        <div class="dashboard-actions">
+
+            <a href="/attendance" class="dashboard-action">
+                <span class="dashboard-action-title">
+                    Start Attendance
+                </span>
+
+                <span class="dashboard-action-description">
+                    Start a new camera-based attendance session.
+                </span>
+            </a>
+
+            <a href="/students" class="dashboard-action">
+                <span class="dashboard-action-title">
+                    Manage Students
+                </span>
+
+                <span class="dashboard-action-description">
+                    Register, archive, restore, and manage students.
+                </span>
+            </a>
+
+            <a href="/reports" class="dashboard-action">
+                <span class="dashboard-action-title">
+                    Attendance Reports
+                </span>
+
+                <span class="dashboard-action-description">
+                    View attendance sessions and student statistics.
+                </span>
+            </a>
+
+        </div>
+
+    </div>
+
+</div>
+
+</body>
+</html>

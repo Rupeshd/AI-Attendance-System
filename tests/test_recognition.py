@@ -1,0 +1,2 @@
+from recognition.face_registration import capture_face_samples
+

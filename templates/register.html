@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Register Student - AI Attendance System</title>
+
+    <link
+        rel="stylesheet"
+        href="{{ url_for('static', filename='css/style.css') }}"
+    >
+</head>
+
+<body>
+
+<div class="container">
+
+    <div class="page-header">
+        <h1>Register New Student</h1>
+        <p>Add a student to the AI Attendance System.</p>
+    </div>
+
+    {% if error %}
+        <div class="alert alert-error">
+            {{ error }}
+        </div>
+    {% endif %}
+
+    <div class="form-card">
+
+        <form method="POST">
+
+            <div class="form-group">
+                <label for="student_id">Student ID</label>
+
+                <input
+                    type="text"
+                    id="student_id"
+                    name="student_id"
+                    value="{{ student_id or '' }}"
+                    placeholder="Example: 2024591111"
+                    required
+                >
+            </div>
+
+            <div class="form-group">
+                <label for="name">Name</label>
+
+                <input
+                    type="text"
+                    id="name"
+                    name="name"
+                    value="{{ name or '' }}"
+                    placeholder="Enter student's full name"
+                    required
+                >
+            </div>
+
+            <div class="form-group">
+                <label for="department">Department</label>
+
+                <input
+                    type="text"
+                    id="department"
+                    name="department"
+                    value="{{ department or '' }}"
+                    placeholder="Example: Computer Science"
+                >
+            </div>
+
+            <div class="form-group">
+                <label for="semester">Semester</label>
+
+                <input
+                    type="number"
+                    id="semester"
+                    name="semester"
+                    value="{{ semester or '' }}"
+                    min="1"
+                    placeholder="Example: 3"
+                >
+            </div>
+
+            <div class="form-group">
+                <label for="course_code">Course Code</label>
+
+                <input
+                    type="text"
+                    id="course_code"
+                    name="course_code"
+                    value="{{ course_code or '' }}"
+                    placeholder="Example: CS301"
+                >
+            </div>
+
+            <div class="form-actions">
+
+                <button
+                    type="submit"
+                    class="btn btn-primary"
+                >
+                    Register Student
+                </button>
+
+                <a
+                    href="/students"
+                    class="btn btn-secondary"
+                >
+                    Cancel
+                </a>
+
+            </div>
+
+        </form>
+
+    </div>
+
+</div>
+
+</body>
+</html>
