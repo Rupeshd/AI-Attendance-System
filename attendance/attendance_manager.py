@@ -2,18 +2,19 @@ from database.database import get_student_by_student_id
 from database.database import mark_attendance
 from database.database import get_attendance_for_session
 from database.database import create_attendance_session
-from database.database import complete_attendance_session
+from database.database import complete_attendance_session,has_active_attendance_session
 
 def start_attendance_session():
     from datetime import datetime
+    if has_active_attendance_session():
+        raise RuntimeError("An attendance session is already active")
     now = datetime.now()
-
-    session_id = create_attendance_session(
+    
+    return create_attendance_session(
         now.strftime("%Y-%m-%d"),
         now.strftime("%H:%M:%S")
     )
-    return session_id
-
+    
 def end_attendance_session(session_id):
     from datetime import datetime
 
@@ -22,6 +23,7 @@ def end_attendance_session(session_id):
         session_id,
         end_time
     )
+    marked_students.pop(session_id, None)
 
 marked_students = {}
 
@@ -30,17 +32,23 @@ def record_attendance(session_id, student_code, status="Present"):
     if student is None:
         return False
 
-    mark_attendance(session_id,student["id"],status)
-    return True
+    attendance_id = mark_attendance(
+        session_id,
+        student["id"],
+        status
+    )
+    return attendance_id is not None
 
-def record_attendance_by_name(session_id, student_name):
-    if session_id in marked_students and student_name.lower() in marked_students[session_id]:
+def record_attendance_by_student_code(session_id, student_code):
+    if session_id in marked_students and student_code in marked_students[session_id]:
         return True
-    from database.database import get_all_students
+    
+    student = get_student_by_student_id(student_code)
+    
+    if student is None:
+        return False
 
-    students = get_all_students()
-    for student in students:
-        if student["name"].lower() == student_name.lower():
-            marked_students.setdefault(session_id, set()).add(student_name.lower())
-            return record_attendance(session_id, student["student_id"])
-    return False
+    result = record_attendance(session_id,student_code)
+    if result:
+        marked_students.setdefault(session_id,set()).add(student_code)
+    return result

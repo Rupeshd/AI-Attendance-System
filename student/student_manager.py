@@ -1,3 +1,4 @@
+import re
 import sqlite3
 from database.database import add_student,get_all_students, get_all_attendance_sessions,get_student_by_student_id, update_student
 
@@ -9,7 +10,12 @@ def register_student(
         course_code = None
 ):
     if not student_id or not student_id.strip():
-         raise ValueError("Student ID is required")
+        raise ValueError("Student ID is required")
+    
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,30}", student_id.strip()):
+         raise ValueError(
+        "Student ID may contain only letters, numbers,hyphens, and underscores"
+         )
 
     if not name or not name.strip():
         raise ValueError("Student name is required")
@@ -40,6 +46,11 @@ def update_student_record(
 ):
     if not student_id or not student_id.strip():
         raise ValueError("Student Id is required")
+    
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,30}", student_id.strip()):
+         raise ValueError(
+        "Student ID may contain only letters, numbers,hyphens, and underscores"
+         )
     if not name or not name.strip():
         raise ValueError("Student name is required")
 

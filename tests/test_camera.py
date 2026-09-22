@@ -13,7 +13,7 @@ def test_camera_releases():
 
 def test_convert_to_grayscale():
     image = cv2.imread(
-        r"recognition\known_faces\Rupesh\face_1.jpg"
+        r"recognition\known_faces\RUP001\face_1.jpg"
     )
 
     gray = convert_to_grayscale(image)
@@ -22,7 +22,7 @@ def test_convert_to_grayscale():
 
 def test_detect_faces():
     image = cv2.imread(
-        r"recognition\known_faces\Rupesh\face_1.jpg"
+        r"recognition\known_faces\RUP001\face_1.jpg"
     )
 
     gray = convert_to_grayscale(image)

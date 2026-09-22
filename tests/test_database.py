@@ -232,16 +232,19 @@ def test_duplicate_attendance():
         "22:00:00"
     )
     try:
-        mark_attendance(
+        first_result = mark_attendance(
             session_id,
             student_database_id,
             "Present"
         )
-        mark_attendance(
+        second_result = mark_attendance(
             session_id,
             student_database_id,
             "Present"
         )
+
+        assert first_result is not None
+        assert second_result is None
         records = get_attendance_for_session(session_id)
 
         assert len(records) == 1
@@ -411,3 +414,45 @@ def test_archive_and_restore_student():
         
     finally:
         delete_student(student_database_id)
+
+def test_has_active_attendance_sessioin():
+    from database.database import (
+        create_attendance_session,
+        has_active_attendance_session,
+        complete_attendance_session
+    )
+    session_id = create_attendance_session(
+        "2026-09-21",
+        "10:00:00"
+    )
+    try: 
+        assert has_active_attendance_session () is True
+    finally:
+        complete_attendance_session(
+            session_id,
+            "10:01:00"
+        )
+    assert has_active_attendance_session() is False
+
+def test_get_active_attendance_session():
+    from database.database import(
+        create_attendance_session,
+        get_active_attendance_session,
+        complete_attendance_session
+    )
+
+    session_id = create_attendance_session(
+        "2026-09-21",
+        "18:00:00"
+    )
+    try:
+        active_session = get_active_attendance_session()
+
+        assert active_session is not None
+        assert active_session["id"] == session_id
+        assert active_session["status"] == "active"
+    finally:
+        complete_attendance_session(
+            session_id,
+            "18:01:00"
+        )

@@ -13,20 +13,23 @@ def load_training_data():
     labels = []
     label_map = {}
     student_id = 0
-    for student_name in sorted(os.listdir(KNOWN_FACES_DIR)):
+    for student_code in sorted(os.listdir(KNOWN_FACES_DIR)):
         student_directory = os.path.join(
             KNOWN_FACES_DIR,
-            student_name
+            student_code
         )
         if not os.path.isdir(student_directory):
             continue
         student_id += 1
-        label_map[student_id] = student_name
+        label_map[student_id] = student_code
         for image_name in os.listdir(student_directory):
+            if not image_name.lower().endswith(".jpg"):
+                continue
+
             image_path = os.path.join(
                 student_directory,
                 image_name
-            )
+                )
 
             image = cv2.imread(image_path, cv2.IMREAD_GRAYSCALE)
 
@@ -40,9 +43,17 @@ def load_training_data():
 def train_model():
     faces, labels, label_map = load_training_data()
 
-    if not faces: 
-        raise ValueError("No trainnig images found")
+    if not faces:
+        raise ValueError("No trainning images found")
+
+    if len(faces) != len(labels): 
+        raise ValueError("Training Images and labels are inconsistent")
 
     recognizer.train(faces, labels)
     recognizer.write(TRAINER_PATH)
     return len(faces), label_map
+
+if __name__ =="__main__":
+    count, label_map = train_model()
+    print(f"Training completed: {count} images")
+    print("Label map:",label_map)

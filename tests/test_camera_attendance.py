@@ -6,7 +6,7 @@ from camera.image_processing import convert_to_grayscale,detect_faces
 
 from attendance.attendance_manager import (
     start_attendance_session,
-    record_attendance_by_name,
+    record_attendance_by_student_code,
     end_attendance_session
 )
 
@@ -17,7 +17,7 @@ def test_camera_attendance():
     print("Attendance session: ", session_id)
 
     camera = open_camera()
-    marked_names = set()
+    marked_student_codes = set()
 
     try:
         while True:
@@ -28,26 +28,26 @@ def test_camera_attendance():
             faces = detect_faces(gray)
             for (x,y,w,h) in faces:
                 face = gray[y:y+h, x:x+w]
-                name, confidence = recognize_face(face)
+                student_code, confidence = recognize_face(face)
 
-                if name is not None: 
+                if student_code is not None: 
                     print(
-                        f"Recognized: {name}"
+                        f"Recognized: {student_code}"
                         f"(Confidence: {confidence:.1f})"
 
                     )
 
-                    if name not in marked_names:
-                        result = record_attendance_by_name(
+                    if student_code not in marked_student_codes:
+                        result = record_attendance_by_student_code(
                             session_id,
-                            name
+                            student_code
                         )
                         print(
-                            f"Attendance recorded for {name}: "
+                            f"Attendance recorded for {student_code}: "
                             f"{result}"
                             )
                         if result:
-                            marked_names.add(name)
+                            marked_student_codes.add(student_code)
                 cv2.rectangle(
                     frame,
                     (x,y),

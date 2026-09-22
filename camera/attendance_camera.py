@@ -5,13 +5,13 @@ from camera.camera import open_camera, release_camera
 from camera.image_processing import convert_to_grayscale, detect_faces
 
 from attendance.attendance_manager import (
-    record_attendance_by_name
+    record_attendance_by_student_code
 )
 
 def run_camera_attendance(session_id):
     camera = open_camera()
-    marked_names = set()
-    recognition_history = []
+    marked_names_codes = set()
+    recognition_history = {}
     cv2.namedWindow("Attendance Camera",cv2.WINDOW_NORMAL)
     try:
         while True:
@@ -25,26 +25,32 @@ def run_camera_attendance(session_id):
             for (x,y,w,h) in faces:
                 face = gray[y:y+h, x:x+w]
 
-                name,confidence = recognize_face(face)
+                student_code,confidence = recognize_face(face)
 
-                if name is not None:
-                    recognition_history.append(name)
-                    if len(recognition_history)>3:
-                        recognition_history.pop(0)
-                    if len(recognition_history) ==3:
-                        most_common_name, count =Counter (
-                            recognition_history
+                if student_code is not None:
+                    history = recognition_history.setdefault(
+                        student_code,
+                        []
+                    )
+                    history.append(student_code)
+                    if len(history)>3:
+                        history.pop(0)
+
+                    if len(history) == 3:
+                        most_common_student_code, count = Counter(
+                            history
                         ).most_common(1)[0]
-                        if count == 3 and most_common_name not in marked_names:
-                            result = record_attendance_by_name(
+                        if count == 3 and most_common_student_code not in marked_names_codes:
+                            result = record_attendance_by_student_code(
                                 session_id,
-                                most_common_name
+                                most_common_student_code
                             )
                             if result:
-                                marked_names.add(most_common_name)
-                        display_name = most_common_name
+                                marked_names_codes.add(most_common_student_code)
+                                recognition_history.pop(most_common_student_code,None)
+                        display_name = most_common_student_code
                     else:
-                        display_name = name
+                        display_name = student_code
                 else:
                     display_name="Unknown"
 

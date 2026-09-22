@@ -62,6 +62,25 @@
                     </div>
 
                     <div class="student-actions">
+                        <a
+                            href="{{ url_for('edit_students', student_id=student['id']) }}"
+                            class="btn btn-secondary"
+                        >
+                            Edit
+                        </a>
+
+                        <form
+                            action="{{ url_for('update_student_face', student_id=student['id']) }}"
+                            method="POST"
+                            onsubmit="return confirm('Start face re-registration for this student?');"
+                        >
+                            <button
+                                type="submit"
+                                class="btn btn-primary"
+                            >
+                                Update Face
+                            </button>
+                        </form>
 
                         <form
                             action="/students/{{ student['id'] }}/archive"

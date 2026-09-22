@@ -17,10 +17,236 @@ def get_user_by_username(username):
         SELECT*
         FROM users 
         WHERE username = ?
+        AND active = 1
 """,(username,))
     user = cursor.fetchone()
     connection.close()
     return user
+
+def get_user_by_id(user_id):
+    connection = get_connection()
+    cursor = connection.cursor()
+    cursor.execute(
+        """
+            SELECT *
+            FROM users
+            WHERE id =?
+        """,(user_id,)
+    )
+    user = cursor.fetchone()
+    connection.close()
+    return user
+
+def get_all_users():
+    connection = get_connection()
+    cursor = connection.cursor()
+    cursor.execute(
+        """ SELECT
+                id,
+                username,
+                role,
+                active,
+                created_at
+            FROM users
+            ORDER BY username
+        """)
+    users = cursor.fetchall()
+    connection.close()
+    return users
+
+def create_user(username, password_hash, role ="staff"):
+    connection = get_connection()
+    try:
+        cursor = connection.cursor()
+        cursor.execute(
+            """INSERT INTO users(
+                    username,
+                    password_hash,
+                    role,
+                    active
+                    )
+                    VALUES (?,?,?,1)""",(
+                        username,
+                        password_hash,
+                        role
+                    )
+        )
+        connection.commit()
+        return cursor.lastrowid
+    finally:
+        connection.close()
+
+def update_user_role(user_id, role):
+    connection = get_connection()
+    cursor = connection.cursor()
+
+    cursor.execute(
+        """
+            UPDATE users
+            SET role =?
+            WHERE id = ?
+        """,(role,user_id)
+    )
+    updated = cursor.rowcount > 0
+
+    connection.commit()
+    connection.close()
+    return updated
+
+def deactivate_user(user_id):
+    connection = get_connection()
+    cursor = connection.cursor()
+    cursor.execute(
+        """ UPDATE users
+        SET active=0
+        WHERE id = ?
+        """,(user_id,)
+    )
+    updated = cursor.rowcount > 0
+    connection.commit()
+    connection.close()
+    return updated
+
+def reactivate_user(user_id):
+    connection = get_connection()
+    cursor = connection.cursor()
+
+    cursor.execute(
+        """UPDATE users
+        SET active = 1
+        WHERE id =?
+        """,(user_id,)
+    )
+    updated = cursor.rowcount > 0
+    connection.commit()
+    connection.close()
+
+    return updated
+
+def get_all_user():
+    connection = get_connection()
+    cursor = connection.cursor()
+    cursor.execute(
+        """
+        SELECT 
+            id,
+            username,
+            role,
+            active,
+            created_at
+        FROM users
+        ORDER BY username
+        """
+    )
+    users = cursor.fetchall()
+    connection.close()
+
+    return users
+def create_user(username,password_hash, role="staff"):
+    connection = get_connection()
+    try:
+        cursor = connection.cursor()
+        cursor.execute(
+            """
+            INSERT INTO users(
+            username,
+            password_hash,
+            role,
+            active)
+            VALUES (?,?,?,1)
+            """,(username,password_hash,role)
+        )
+        connection.commit()
+        return cursor.lastrowid
+    finally:
+        connection.close()
+
+def update_user_role(user_id, role):
+    connection = get_connection()
+    cursor = connection.cursor()
+
+    cursor.execute("""
+        UPDATE users
+        SET role = ?
+        WHERE id = ?
+    """, (
+        role,
+        user_id
+    ))
+
+    updated = cursor.rowcount > 0
+
+    connection.commit()
+    connection.close()
+
+    return updated
+
+def deactive_user(user_id):
+    connection = get_connection()
+    cursor = connection.cursor()
+    cursor.execute(
+        """
+            UPDATE users
+            SET active = 0
+            WHERE id =?
+        """,(user_id,)
+    )
+    updated = cursor.rowcount >0
+    connection.commit()
+    connection.close()
+    return updated
+
+def reactive_user(user_id):
+    connection = get_connection()
+    cursor = connection.cursor()
+    cursor.execute(
+        """
+        UPDATE users
+        SET active =1
+        WHERE id =?
+        """,(user_id,)
+    )
+    updated = cursor.rowcount > 0
+    connection.commit()
+    connection.close()
+    return updated
+
+def update_user_password(user_id, password_hash):
+    connection = get_connection()
+    cursor = connection.cursor()
+
+    cursor.execute("""
+        UPDATE users
+        SET password_hash = ?
+        WHERE id = ?
+    """, (
+        password_hash,
+        user_id
+    ))
+
+    connection.commit()
+    connection.close()
+
+def reset_user_password(user_id, password_hash):
+    connection = get_connection()
+    cursor = connection.cursor()
+
+    cursor.execute("""
+        UPDATE users
+        SET password_hash = ?
+        WHERE id = ?
+    """, (
+        password_hash,
+        user_id
+    ))
+
+    updated = cursor.rowcount > 0
+
+    connection.commit()
+    connection.close()
+
+    return updated
+
 
 def initialize_database():
     connection = get_connection()
@@ -32,9 +258,18 @@ def initialize_database():
             username TEXT NOT NULL UNIQUE,
             password_hash TEXT NOT NULL,
             role TEXT NOT NULL DEFAULT 'admin',
+            active INTEGER NOT NULL DEFAULT 1,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
   """)
+    cursor.execute("PRAGMA table_info(users)")
+    user_columns = [column["name"] for column in cursor.fetchall()]
+
+    if "active" not in user_columns:
+        cursor.execute("""
+            ALTER TABLE users
+            ADD COLUMN active INTEGER NOT NULL DEFAULT 1
+        """)
 
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS students (
@@ -232,12 +467,57 @@ def delete_student(student_database_id):
     connection = get_connection()
     cursor = connection.cursor()
     cursor.execute(""" 
-        DELETE FROM students 
-        WHERE id = ?
+        SELECT COUNT(*)
+        FROM attendance
+        WHERE student_id =?
 """,(student_database_id,))
+    
+    attendance_count = cursor.fetchone()[0]
+
+    if attendance_count > 0:
+        connection.close()
+        return False
+
+    cursor.execute("""
+        DELETE FROM students 
+        WHERE id = ? 
+""",(student_database_id,))
+    
+    delete = cursor.rowcount >0 
 
     connection.commit()
     connection.close()
+
+    return delete
+
+def get_active_attendance_session():
+    connection = get_connection()
+    cursor = connection.cursor()
+
+    cursor.execute(
+        """ SELECT * 
+        FROM attendance_sessions
+        WHERE status = 'active'
+        ORDER BY id DESC
+        LIMIT 1"""
+    )
+    session = cursor.fetchone()
+    connection.close()
+    return session
+
+def has_active_attendance_session():
+    connection = get_connection()
+    cursor = connection.cursor()
+    cursor.execute(
+        """SELECT id
+        FROM attendance_sessions
+        WHERE status = 'active'
+        LIMIT 1
+        """
+    )
+    session = cursor.fetchone()
+    connection.close()
+    return session is not None
 
 def create_attendance_session(date, start_time):
     connection = get_connection()
@@ -367,9 +647,13 @@ def mark_attendance(session_id, student_id, status):
     datetime.now()
 ))
     connection.commit()
-    attendance_id = cursor.lastrowid
-    connection.close()
+    if cursor.rowcount == 0:
+        attendance_id = None
+    else:
+        attendance_id = cursor.lastrowid
 
+    connection.close()
+    
     return attendance_id
 
 def get_attendance_for_session(session_id):

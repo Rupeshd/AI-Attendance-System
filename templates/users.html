@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>User Management</title>
+
+    <link
+        rel="stylesheet"
+        href="{{ url_for('static', filename='css/users.css') }}"
+    >
+</head>
+
+<body class="um-page">
+
+    <main class="um-container">
+
+        <!-- Header -->
+        <header class="um-header">
+
+            <div>
+                <div class="um-eyebrow">ADMINISTRATION</div>
+
+                <h1>User Management</h1>
+
+                <p>
+                    Manage administrator and staff accounts for the
+                    attendance system.
+                </p>
+            </div>
+
+
+        </header>
+
+
+        <!-- Flash messages -->
+        {% with messages = get_flashed_messages(with_categories=true) %}
+
+            {% if messages %}
+
+                <div class="um-messages">
+
+                    {% for category, message in messages %}
+
+                        <div class="um-message um-message-{{ category }}">
+                            {{ message }}
+                        </div>
+
+                    {% endfor %}
+
+                </div>
+
+            {% endif %}
+
+        {% endwith %}
+
+
+        <!-- Create user -->
+        <section class="um-card">
+
+            <div class="um-card-header">
+
+                <div>
+                    <h2>Create New User</h2>
+
+                    <p>
+                        Add a new administrator or staff account.
+                    </p>
+                </div>
+
+                <div class="um-card-icon">
+                    +
+                </div>
+
+            </div>
+
+
+            <form
+                method="POST"
+                action="{{ url_for('create_user_account') }}"
+                class="um-create-form"
+            >
+
+                <div class="um-field">
+
+                    <label for="username">
+                        Username
+                    </label>
+
+                    <input
+                        type="text"
+                        id="username"
+                        name="username"
+                        placeholder="Enter username"
+                        autocomplete="off"
+                        required
+                    >
+
+                </div>
+
+
+                <div class="um-field">
+
+                    <label for="password">
+                        Password
+                    </label>
+
+                    <input
+                        type="password"
+                        id="password"
+                        name="password"
+                        placeholder="Minimum 8 characters"
+                        minlength="8"
+                        required
+                    >
+
+                </div>
+
+
+                <div class="um-field">
+
+                    <label for="role">
+                        Role
+                    </label>
+
+                    <select
+                        id="role"
+                        name="role"
+                    >
+
+                        <option value="staff">
+                            Staff
+                        </option>
+
+                        <option value="admin">
+                            Administrator
+                        </option>
+
+                    </select>
+
+                </div>
+
+
+                <div class="um-field um-submit-field">
+
+                    <button
+                        type="submit"
+                        class="um-primary-button"
+                    >
+                        Create User
+                    </button>
+
+                </div>
+
+            </form>
+
+        </section>
+
+
+        <!-- User list -->
+        <section class="um-card">
+
+            <div class="um-card-header">
+
+                <div>
+                    <h2>System Users</h2>
+
+                    <p>
+                        Accounts currently registered in the system.
+                    </p>
+                </div>
+
+                <div class="um-user-count">
+                    {{ users|length }} user{% if users|length != 1 %}s{% endif %}
+                </div>
+
+            </div>
+
+
+            {% if users %}
+
+                <div class="um-table-container">
+
+                    <table class="um-table">
+
+                        <thead>
+
+                            <tr>
+                                <th>ID</th>
+                                <th>Username</th>
+                                <th>Role</th>
+                                <th>Status</th>
+                                <th>Created</th>
+                                <th>Actions</th>
+                            </tr>
+
+                        </thead>
+
+
+                        <tbody>
+
+                            {% for user in users %}
+
+                                <tr>
+
+                                    <!-- ID -->
+                                    <td class="um-id">
+                                        #{{ user["id"] }}
+                                    </td>
+
+
+                                    <!-- Username -->
+                                    <td>
+
+                                        <div class="um-user-cell">
+
+                                            <div class="um-avatar">
+                                                {{ user["username"][0]|upper }}
+                                            </div>
+
+                                            <div>
+
+                                                <div class="um-username">
+                                                    {{ user["username"] }}
+                                                </div>
+
+                                                {% if user["id"] == session.get("user_id") %}
+
+                                                    <div class="um-current-user">
+                                                        You
+                                                    </div>
+
+                                                {% endif %}
+
+                                            </div>
+
+                                        </div>
+
+                                    </td>
+
+
+                                    <!-- Role -->
+                                    <td>
+
+                                        <div class="um-role-area">
+
+                                            <span
+                                                class="
+                                                    um-role-badge
+                                                    {% if user['role'] == 'admin' %}
+                                                        um-role-admin
+                                                    {% else %}
+                                                        um-role-staff
+                                                    {% endif %}
+                                                "
+                                            >
+
+                                                {% if user["role"] == "admin" %}
+                                                    Administrator
+                                                {% else %}
+                                                    Staff
+                                                {% endif %}
+
+                                            </span>
+
+
+                                            {% if user["id"] != session.get("user_id") %}
+
+                                                <form
+                                                    method="POST"
+                                                    action="{{ url_for('change_user_role', user_id=user['id']) }}"
+                                                    class="um-inline-form"
+                                                >
+
+                                                    <select name="role">
+
+                                                        <option
+                                                            value="admin"
+                                                            {% if user["role"] == "admin" %}selected{% endif %}
+                                                        >
+                                                            Admin
+                                                        </option>
+
+                                                        <option
+                                                            value="staff"
+                                                            {% if user["role"] == "staff" %}selected{% endif %}
+                                                        >
+                                                            Staff
+                                                        </option>
+
+                                                    </select>
+
+                                                    <button
+                                                        type="submit"
+                                                        class="um-small-button"
+                                                    >
+                                                        Update
+                                                    </button>
+
+                                                </form>
+
+                                            {% endif %}
+
+                                        </div>
+
+                                    </td>
+
+
+                                    <!-- Status -->
+                                    <td>
+
+                                        {% if user["active"] == 1 %}
+
+                                            <span class="um-status um-status-active">
+                                                <span class="um-status-dot"></span>
+                                                Active
+                                            </span>
+
+                                        {% else %}
+
+                                            <span class="um-status um-status-disabled">
+                                                <span class="um-status-dot"></span>
+                                                Disabled
+                                            </span>
+
+                                        {% endif %}
+
+                                    </td>
+
+
+                                    <!-- Created -->
+                                    <td class="um-created">
+
+                                        {{ user["created_at"] }}
+
+                                    </td>
+
+
+                                    <!-- Actions -->
+                                    <td>
+
+                                        {% if user["id"] == session.get("user_id") %}
+
+                                            <span class="um-you-label">
+                                                Current account
+                                            </span>
+
+                                        {% else %}
+
+                                            <div class="um-actions">
+
+                                                <!-- Activate / Disable -->
+                                                <form
+                                                    method="POST"
+                                                    action="{{ url_for('toggle_user_status', user_id=user['id']) }}"
+                                                    class="um-inline-form"
+                                                >
+
+                                                    {% if user["active"] == 1 %}
+
+                                                        <button
+                                                            type="submit"
+                                                            class="um-action-button um-disable-button"
+                                                        >
+                                                            Disable
+                                                        </button>
+
+                                                    {% else %}
+
+                                                        <button
+                                                            type="submit"
+                                                            class="um-action-button um-enable-button"
+                                                        >
+                                                            Activate
+                                                        </button>
+
+                                                    {% endif %}
+
+                                                </form>
+
+
+                                                <!-- Reset Password -->
+                                                <form
+                                                    method="POST"
+                                                    action="{{ url_for('reset_user_password_route', user_id=user['id']) }}"
+                                                    class="um-reset-form"
+                                                >
+
+                                                    <input
+                                                        type="password"
+                                                        name="password"
+                                                        placeholder="New password"
+                                                        minlength="8"
+                                                        required
+                                                        class="um-reset-input"
+                                                    >
+
+                                                    <button
+                                                        type="submit"
+                                                        class="um-action-button um-reset-button"
+                                                    >
+                                                        Reset Password
+                                                    </button>
+
+                                                </form>
+
+                                            </div>
+
+                                        {% endif %}
+
+                                    </td>
+
+                                </tr>
+
+                            {% endfor %}
+
+                        </tbody>
+
+                    </table>
+
+                </div>
+
+            {% else %}
+
+                <div class="um-empty">
+
+                    <div class="um-empty-icon">
+                        👤
+                    </div>
+
+                    <h3>No users found</h3>
+
+                    <p>
+                        Create the first system user using the form above.
+                    </p>
+
+                </div>
+
+            {% endif %}
+
+        </section>
+
+
+        <!-- Security note -->
+        <div class="um-security-note">
+
+            <div class="um-security-icon">
+                🔒
+            </div>
+            <a
+                href="{{ url_for('dashboard') }}"
+                class="back-button"
+            >
+                ← Back to Dashboard
+            </a>
+
+            <a
+                href="{{ url_for('logout') }}"
+                class="back-button"
+            >
+                Logout
+            </a>
+
+            <div>
+
+                <strong>Administrator controls</strong>
+
+                <p>
+                    Only administrators can create users, change roles,
+                    or activate and disable accounts.
+                </p>
+
+            </div>
+
+        </div>
+
+    </main>
+
+</body>
+</html>

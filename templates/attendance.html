@@ -15,6 +15,7 @@
 <body>
 
 <div class="container">
+
     {% with messages = get_flashed_messages(with_categories=true) %}
         {% if messages %}
             {% for category, message in messages %}
@@ -39,16 +40,38 @@
             recognizing registered students.
         </p>
 
-        <form method="POST">
+        {% if active_session %}
 
-            <button
-                type="submit"
-                class="btn btn-primary"
+            <p>
+                <strong>Active Session:</strong>
+                #{{ active_session["id"] }}
+            </p>
+
+            <a
+                href="{{ url_for('active_attendance') }}"
+                class="btn btn-secondary"
             >
-                Start Attendance
-            </button>
+                View Active Session
+            </a>
 
-        </form>
+        {% else %}
+
+            <form
+                method="POST"
+                id="attendance-form"
+            >
+
+                <button
+                    type="submit"
+                    class="btn btn-primary"
+                    id="start-attendance-button"
+                >
+                    Start Attendance
+                </button>
+
+            </form>
+
+        {% endif %}
 
     </div>
 
@@ -71,6 +94,21 @@
                 <div class="summary-card">
                     <h3>Total Students</h3>
                     <p>{{ records|length }}</p>
+                </div>
+
+                <div class="summary-card">
+                    <h3>Date</h3>
+                    <p>{{ attendance_session["date"] }}</p>
+                </div>
+
+                <div class="summary-card">
+                    <h3>Start Time</h3>
+                    <p>{{ attendance_session["start_time"] }}</p>
+                </div>
+
+                <div class="summary-card">
+                    <h3>End Time</h3>
+                    <p>{{ attendance_session["end_time"] }}</p>
                 </div>
 
                 <div class="summary-card">
@@ -118,7 +156,7 @@
                                 </span>
                             </td>
 
-                            <td>{{ record["timestamp"] }}</td>
+                            <td>{{ record["timestamp"][:19] }}</td>
 
                         </tr>
 
@@ -129,7 +167,16 @@
                 </table>
 
             </div>
+        <div class="page-actions">
 
+                <a
+                    href="{{ url_for('attendance_history_detail', session_id=session_id) }}"
+                    class="btn btn-secondary"
+                >
+                    View Session Details
+                </a>
+
+            </div>
         </div>
 
     {% endif %}
@@ -153,6 +200,28 @@
     </div>
 
 </div>
+
+<script>
+
+    const attendanceForm = document.getElementById("attendance-form");
+    const startAttendanceButton = document.getElementById(
+        "start-attendance-button"
+    );
+
+    if (attendanceForm && startAttendanceButton) {
+
+        attendanceForm.addEventListener("submit", function () {
+
+            startAttendanceButton.disabled = true;
+
+            startAttendanceButton.textContent =
+                "Attendance Camera Running...";
+
+        });
+
+    }
+
+</script>
 
 </body>
 </html>

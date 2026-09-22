@@ -27,3 +27,18 @@ recognition/trainer.yml
 
 # Windows files
 Thumbs.db
+
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+attendance.db
+
+camera/captured_images/
+recognition/known_faces/
+
+.vscode/
+.idea/
+
+*.log

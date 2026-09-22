@@ -33,6 +33,21 @@
         </div>
 
         <div class="summary-card">
+            <h3>Date</h3>
+            <p>{{ attendance_session["date"] }}</p>
+        </div>
+
+        <div class="summary-card">
+            <h3>Start Time</h3>
+            <p>{{ attendance_session["start_time"] }}</p>
+        </div>
+
+        <div class="summary-card">
+            <h3>End Time</h3>
+            <p>{{ attendance_session["end_time"] }}</p>
+        </div>
+
+        <div class="summary-card">
             <h3>Total Students</h3>
             <p>{{ records|length }}</p>
         </div>
@@ -89,7 +104,7 @@
                         </td>
 
                         <td>
-                            {{ record["timestamp"] }}
+                            {{ record["timestamp"][:19] }}
                         </td>
 
                     </tr>

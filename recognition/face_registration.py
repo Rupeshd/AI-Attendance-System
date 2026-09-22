@@ -6,8 +6,8 @@ from camera.camera import open_camera, release_camera
 from camera.image_processing import convert_to_grayscale, detect_faces
 from recognition.face_encoding import get_student_face_directory
 
-def capture_face_samples(student_name, sample_count=20):
-    student_directory = get_student_face_directory(student_name)
+def capture_face_samples(student_id, sample_count=20):
+    student_directory = get_student_face_directory(student_id)
 
     camera = open_camera()
     print("Camera object", camera)
@@ -39,6 +39,8 @@ def capture_face_samples(student_name, sample_count=20):
                 )
             cv2.imshow("face registration",frame)
             key = cv2.waitKey(1) & 0xFF
+            if key==ord("q") or key == ord("Q"):
+                raise RuntimeError("Face registration cancelled by user")
 
             if len(faces) ==1 and time.time() - last_saved_time >= capture_interval:
                 x,y,w,h = faces[0]

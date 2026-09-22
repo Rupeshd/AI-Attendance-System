@@ -12,8 +12,17 @@ from camera.image_processing import (
 
 recognizer = cv2.face.LBPHFaceRecognizer_create()
 RECOGNITION_THRESHOLD=70.0
-recognizer.read(TRAINER_PATH)
-_,_, label_map = load_training_data()
+label_map={}
+
+def reload_model():
+    global recognizer
+    global label_map
+
+    recognizer = cv2.face.LBPHFaceRecognizer_create()
+    recognizer.read(TRAINER_PATH)
+
+    _,_, label_map = load_training_data()
+reload_model()
 
 from collections import deque
 recognition_history = deque(maxlen = 5)
@@ -23,6 +32,7 @@ def recognize_face(face):
     label, confidence = recognizer.predict(face)
     name = label_map.get(label)
 
+    
     if confidence>RECOGNITION_THRESHOLD:
         name = None
     return name, confidence

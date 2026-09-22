@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Edit Student - AI Attendance System</title>
+
+    <link
+        rel="stylesheet"
+        href="{{ url_for('static', filename='css/style.css') }}"
+    >
+</head>
+
+<body>
+
+<div class="container">
+
+    <div class="page-header">
+        <h1>Edit Student</h1>
+
+        <p>
+            Update the information for {{ student["name"] }}.
+        </p>
+    </div>
+
+    {% if error %}
+
+        <div class="alert alert-error">
+            {{ error }}
+        </div>
+
+    {% endif %}
+
+    <div class="student-history-card">
+
+        <form method="POST">
+
+            <div class="form-group">
+
+                <label for="student_id">
+                    Student ID
+                </label>
+
+                <input
+                    type="text"
+                    id="student_id"
+                    name="student_id"
+                    value="{{ student["student_id"] }}"
+                    readonly
+                >
+
+            </div>
+
+            <div class="form-group">
+
+                <label for="name">
+                    Name
+                </label>
+
+                <input
+                    type="text"
+                    id="name"
+                    name="name"
+                    value="{{ student["name"] }}"
+                    required
+                >
+
+            </div>
+
+            <div class="form-group">
+
+                <label for="department">
+                    Department
+                </label>
+
+                <input
+                    type="text"
+                    id="department"
+                    name="department"
+                    value="{{ student["department"] or "" }}"
+                >
+
+            </div>
+
+            <div class="form-group">
+
+                <label for="semester">
+                    Semester
+                </label>
+
+                <input
+                    type="number"
+                    id="semester"
+                    name="semester"
+                    value="{{ student["semester"] or "" }}"
+                    min="1"
+                >
+
+            </div>
+
+            <div class="form-group">
+
+                <label for="course_code">
+                    Course Code
+                </label>
+
+                <input
+                    type="text"
+                    id="course_code"
+                    name="course_code"
+                    value="{{ student["course_code"] or "" }}"
+                >
+
+            </div>
+
+            <div class="page-actions">
+
+                <button
+                    type="submit"
+                    class="btn btn-primary"
+                >
+                    Save Changes
+                </button>
+
+                <a
+                    href="{{ url_for('students') }}"
+                    class="btn btn-secondary"
+                >
+                    Back to Students
+                </a>
+                <a
+                    href="{{ url_for('dashboard') }}"
+                    class="btn btn-secondary"
+                >
+                    Back to Dashboard
+                </a>
+                
+
+            </div>
+
+        </form>
+
+    </div>
+
+</div>
+
+</body>
+</html>

@@ -1,6 +1,6 @@
 from attendance.attendance_manager import(
     start_attendance_session,
-    record_attendance_by_name,
+    record_attendance_by_student_code,
     end_attendance_session
 )
 
@@ -13,11 +13,11 @@ def test_live_attendance_flow():
     print("Session Id: ", session_id)
 
     #2 simulate the name returned by face recognition
-    student_name = "Rupesh"
+    student_code = "RUP001"
     #3 Record attendance
-    result = record_attendance_by_name(
+    result = record_attendance_by_student_code(
         session_id,
-        student_name
+        student_code
     )
     print("Attendance recoreded: ", result)
     #4 read attendance from database 
@@ -27,8 +27,10 @@ def test_live_attendance_flow():
         print(dict(record))
 
     #5 verify attendance exists
-    assert result is True 
-    assert len(records) == 1
+    try:
+        assert result is True 
+        assert len(records) == 1
+    finally:
     #6 End session 
-    end_attendance_session(session_id)
-    print("attendance session completed.")
+        end_attendance_session(session_id)
+        print("attendance session completed.")

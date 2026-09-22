@@ -1,4 +1,4 @@
-from flask import Flask, session, request, render_template, redirect, url_for, flash
+from flask import Flask, session, request, render_template, redirect, url_for, flash, Response
 from auth.authentication import authenticate_user
 from database.database import (get_all_students,
                                get_archived_students,
@@ -6,7 +6,11 @@ from database.database import (get_all_students,
                                get_student_count,
                                get_attendance_session_count,
                                get_today_attendance_session_count,
-                               get_student_attendance_summary)
+                               get_student_attendance_summary,
+                               get_student_by_id,
+                               get_active_attendance_session,
+                               complete_attendance_session,
+                               get_attendance_session)
 from student.student_manager import register_student
 from recognition.face_registration import capture_face_samples
 from recognition.face_encoding import has_face_samples, get_student_face_directory
@@ -20,15 +24,231 @@ from database.database import (get_attendance_for_session,
                                get_student_by_student_id,
                                delete_student
                                )
+from database.database import (
+    get_all_users,
+    create_user,
+    update_user_role,
+    deactivate_user,
+    reactivate_user,
+    get_user_by_id,
+    reset_user_password
+)
+from recognition.face_recognition import reload_model
+from auth.password import hash_password
+
 import shutil
 from dotenv import load_dotenv
 import os
+import csv
+import sqlite3
+from functools import wraps
 
 app = Flask(__name__)
 load_dotenv()
 
 app.secret_key = os.getenv("SECRET_KEY")
 
+def admin_required(function):
+
+    @wraps(function)
+    def decorated_function(*args, **kwargs):
+
+        if "user_id" not in session:
+            return redirect(url_for("login"))
+
+        # Older sessions/tests may contain only user_id.
+        # Load the current user information from the database.
+        if "role" not in session or "username" not in session:
+            from database.database import get_user_by_id
+
+            user = get_user_by_id(session["user_id"])
+
+            if user is None:
+                session.clear()
+                return redirect(url_for("login"))
+
+            session["username"] = user["username"]
+            session["role"] = user["role"]
+
+        if session.get("role") != "admin":
+            flash(
+                "Administrator access required.",
+                "error"
+            )
+            return redirect(url_for("dashboard"))
+
+        return function(*args, **kwargs)
+
+    return decorated_function
+
+@app.route("/users")
+@admin_required
+def users():
+    users = get_all_users()
+    return render_template(
+        "users.html",
+        users= users
+    )
+
+@app.route("/users/create",methods=["POST"])
+@admin_required
+def create_user_account():
+    username = request.form["username"].strip()
+    password = request.form["password"]
+    role = request.form.get("role","staff")
+
+    if not username:
+        flash("Username is required.","error")
+        return redirect(url_for("users"))
+    if len(password) < 8:
+        flash("Passwoed must be at least 8 characters.","error")
+        return redirect(url_for("users"))
+    if role not in ("admin","staff"):
+        flash("Invalid user role.","error")
+        return redirect(url_for("users"))
+
+    try:
+        create_user(
+            username,
+            hash_password(password),
+            role
+        )
+        flash(
+            f"User '{username}' created successfully.",
+            "success"
+        )
+    except sqlite3.IntegrityError:
+        flash(
+            f"Username '{username}' already exists.","error"
+        )
+
+    return redirect(url_for("users"))
+
+@app.route("/users/<int:user_id>/role", methods = ["POST"])
+@admin_required
+def change_user_role(user_id):
+    user = get_user_by_id(user_id)
+
+    if user is None:
+        flash("User not found.","error")
+        return redirect(url_for("users"))
+
+    new_role = request.form.get("role")
+
+    if new_role not in ("admin","staff"):
+        flash("Invalid user role.","error")
+        return redirect(url_for("users"))
+
+    current_role = user["role"]
+
+    if current_role == new_role:
+        flash("User role is already set to that value.","error")
+        return redirect(url_for("users"))
+
+    #Prevent demoting the last active administrator.
+    if(
+        user_id == session.get("user_id")
+        and current_role == "admin"
+        and new_role == "staff"
+    ):
+        flash(
+            "You cannoot remove administrator access from your own account.",
+            "error"
+        )
+        return redirect(url_for("users"))
+
+    if current_role == "admin" and new_role == "staff" and user["active"] == 1:
+        active_admins = [
+            current_user
+            for current_user in get_all_users()
+            if current_user["role"] == "admin"
+            and current_user["active"] == 1
+        ]
+        if len(active_admins)<= 1:
+            flash(
+                "The last acive administration cannot be changed to staff.",
+                "success"
+            )
+            return redirect(url_for("users"))
+
+    update_user_role(user_id, new_role)
+
+    #Keep the logged-in administrator's session role corrent.
+    if user_id == session.get("user_id"):
+        session["role"] = new_role
+
+    flash(
+        f"Role updated for '{user['username']}'",
+        "success"
+    )
+    return redirect(url_for("users"))
+
+@app.route("/users/<int:user_id>/toggle", methods=["POST"])
+@admin_required
+def toggle_user_status(user_id):
+    user = get_user_by_id(user_id)
+
+    if user is None:
+        flash("User not found.","error")
+        return redirect(url_for("users"))
+    #An administrator cannot disable own account 
+    if user_id == session.get("user_id"):
+        flash(
+            "You cannot disable your own account.",
+            "error"
+        )
+        return redirect(url_for("users"))
+
+    if user["active"] == 1:
+        #Prevent disabling the last active administrator.
+        if user["role"] == "admin":
+            active_admins=[
+                create_user
+                for current_user in get_all_users()
+                if current_user["role"]=="admin"
+                and current_user["active"] == 1
+            ]
+            if len(active_admins) <= 1:
+                flash(
+                    "The last active administrator cannot be disabled.",
+                    "error"
+                )
+                return redirect(url_for("users"))
+        deactivate_user(user_id)
+
+        flash(
+            f"User '{user['username']}' has been deactivated.",
+            "success"
+        )
+    else:
+        reactivate_user(user_id)
+        flash(
+            f"User '{user['username']}' has been activated.","success"
+        )
+    return redirect(url_for("users"))
+
+@app.route("/users/<int:user_id>/password", methods=["POST"])
+@admin_required
+def reset_user_password_route(user_id):
+    user = get_user_by_id(user_id)
+
+    if user is None:
+        flash("User not found.", "error")
+        return redirect(url_for("users"))
+
+    password = request.form.get("password", "")
+
+    if len(password) < 8:
+        flash("Password must be at least 8 characters.", "error")
+        return redirect(url_for("users"))
+
+    password_hash = hash_password(password)
+
+    reset_user_password(user_id, password_hash)
+
+    flash(f"Password reset successfully for '{user['username']}'.", "success")
+    return redirect(url_for("users"))
+    
 @app.route("/login", methods=["GET","POST"])
 def login():
     if request.method =="POST":
@@ -56,16 +276,77 @@ def dashboard():
     student_count = get_student_count()
     session_count = get_attendance_session_count()
     today_session_count = get_today_attendance_session_count()
+    active_session = get_active_attendance_session()
 
     return render_template(
         "dashboard.html",
         username=session["username"],
         student_count = student_count,
         session_count = session_count,
-        today_session_count=today_session_count
+        today_session_count=today_session_count,
+        active_session=active_session
         )
 
+@app.route("/change-password", methods=["GET", "POST"])
+@admin_required
+def change_password():
+    if "user_id" not in session:
+        return redirect(url_for("login"))
+
+    from database.database import get_user_by_username
+    from database.database import update_user_password
+    from auth.password import verify_password, hash_password
+
+    if request.method == "POST":
+
+        current_password = request.form["current_password"]
+        new_password = request.form["new_password"]
+        confirm_password = request.form["confirm_password"]
+
+        user = get_user_by_username(session["username"])
+
+        if user is None:
+            return "User not found", 404
+
+        if not verify_password(
+            current_password,
+            user["password_hash"]
+        ):
+            return render_template(
+                "change_password.html",
+                error="Current password is incorrect."
+            )
+
+        if new_password != confirm_password:
+            return render_template(
+                "change_password.html",
+                error="New passwords do not match."
+            )
+
+        if len(new_password) < 8:
+            return render_template(
+                "change_password.html",
+                error="New password must be at least 8 characters long."
+            )
+
+        new_password_hash = hash_password(new_password)
+
+        update_user_password(
+            user["id"],
+            new_password_hash
+        )
+
+        flash(
+            "Password changed successfully.",
+            "success"
+        )
+
+        return redirect(url_for("dashboard"))
+
+    return render_template("change_password.html")
+
 @app.route("/reports")
+@admin_required
 def reports():
     if "user_id" not in session:
         return redirect(url_for("login"))
@@ -113,7 +394,84 @@ def reports():
         students=get_all_students()
     )
 
+@app.route("/reports/export")
+@admin_required
+def export_reports():
+    if "user_id" not in session:
+        return redirect(url_for("login"))
+    from database.database import get_connection
+    connection = get_connection()
+    cursor = connection.cursor()
+    cursor.execute(
+        """SELECT 
+                attendance_sessions.id AS session_id,
+                attendance_sessions.date,
+                attendance_sessions.start_time,
+                attendance_sessions.end_time,
+                students.student_id,
+                students.name,
+                students.department,
+                students.semester,
+                students.course_code,
+                attendance.status,
+                attendance.timestamp
+            FROM attendance
+            JOIN attendance_sessions
+                ON attendance.session_id = attendance_sessions.id
+            JOIN students
+                ON attendance.student_id = students.id
+            ORDER BY 
+                attendance_sessions.date DESC,
+                attendance_sessions.id DESC,
+                students.name
+
+        """
+    )
+    records = cursor.fetchall()
+    connection.close()
+
+    output = io.StringIO()
+    writer = csv.writer(output)
+
+    writer.writerow([
+        "Session ID",
+        "Date",
+        "Start Time",
+        "End Time",
+        "Student ID",
+        "Name",
+        "Department",
+        "Semester",
+        "course Code",
+        "Status",
+        "Timestamp"
+    ])
+    for record in records:
+        writer.writerow([
+            record["session_id"],
+            record["date"],
+            record["start_time"] or "",
+            record["end_time"] or "",
+            record["student_id"],
+            record["name"],
+            record["department"] or "",
+            record["semester"] or "",
+            record["course_code"] or "",
+            record["status"],
+            record["timestamp"]
+        ])
+    output.seek(0)
+
+    return Response(
+        output.getvalue(),
+        mimetype="text/csv",
+        headers={
+            "Content-Disposition": "attachment; filename=attendance_reports.csv"
+        }
+    )
+
 @app.route("/students")
+@admin_required
 def students():
     if "user_id" not in session:
         return redirect(url_for("login"))
@@ -121,7 +479,96 @@ def students():
     students=get_all_students()
     return render_template("students.html",students=students)
 
+@app.route("/students/<int:student_id>/edit", methods = ["GET","POST"])
+@admin_required
+def edit_students(student_id):
+    if "user_id" not in session:
+        return redirect(url_for("login"))
+
+    import sqlite3
+    from database.database import get_student_by_id
+    from database.database import update_student
+    student = get_student_by_id(student_id)
+
+    if student is None:
+        return "Student not found",404
+    if request.method =='POST':
+        student_code = student["student_id"]
+        name = request.form["name"].strip()
+        department = request.form.get("department") or None
+        semester = request.form.get("semester") or None
+        course_code = request.form.get("course_code") or None
+
+        try:
+            if semester is not None:
+                semester = int(semester)
+
+            update_student(
+                student_id,
+                student_code,
+                name,
+                department,
+                semester,
+                course_code
+            )
+            flash("Student information updated successfully.","success")
+            return redirect(url_for("students"))
+        except (ValueError, sqlite3.IntegrityError):
+            return render_template(
+                "edit_student.html",
+                student=student,
+                error="Unable to update student information."
+            )
+    return render_template(
+        "edit_student.html",
+        student=student
+    )
+
+@app.route("/students/<int:student_id>/face/update", methods=["POST"])
+@admin_required
+def update_student_face(student_id):
+    if "user_id" not in session:
+        return redirect(url_for("login"))
+
+    from database.database import get_student_by_id
+    from recognition.face_registration import capture_face_samples
+    from recognition.trainer import train_model
+
+    student = get_student_by_id(student_id)
+
+    if student is None:
+        return "Student not found", 404
+
+    if student["active"]!=1:
+        flash(
+            "Cannot update face samples for an archived student."
+            "error"
+        )
+        return redirect(url_for("students"))
+
+    try:
+        capture_face_samples(
+            student["student_id"],
+            60
+        )
+
+        train_model()
+
+        flash(
+            "Student face samples updated and model retrained successfully.",
+            "success"
+        )
+
+    except (ValueError, RuntimeError) as error:
+        flash(
+            f"Face update failed: {error}",
+            "error"
+        )
+
+    return redirect(url_for("students"))
+
 @app.route("/students/archived")
+@admin_required
 def archived_students():
     if "user_id" not in session:
         return redirect(url_for("login"))
@@ -133,6 +580,7 @@ def archived_students():
     )
 
 @app.route("/students/<int:student_id>/restore",methods =["POST"])
+@admin_required
 def restore_student(student_id):
     if "user_id" not in session:
         return redirect(url_for("login"))
@@ -142,11 +590,54 @@ def restore_student(student_id):
     flash("Student restored successfully.","success")
     return redirect(url_for("archived_students"))
 
+@app.route("/students/<int:student_id>/delete",methods = ["POST"])
+@admin_required
+def permanently_delete_student(student_id):
+    if "user_id" not in session:
+        return redirect(url_for("login"))
+
+    student = get_student_by_id(student_id)
+
+    if student is None:
+        flash("Student not found.","error")
+        return redirect(url_for("archived_students"))
+
+    if student["active"] == 1:
+        flash(
+            "Active students can be permanently deleted. Archive the student first.",
+            "error"
+            )
+        return redirect(url_for("students"))
+    deleted = delete_student(student_id)
+    if not deleted:
+        flash("Student cannot be permanently deleted because attendance history exists.","error")
+        return redirect(url_for("archived_students"))
+
+    face_folder = os.path.join(
+        app.root_path,
+        "recognition",
+        "known_faces",
+        student["student_id"]
+    )
+    if os.path.isdir(face_folder):
+        shutil.rmtree(face_folder)
+        from recognition.trainer import train_model
+        try:
+            train_model()
+        except ValueError:
+            pass
+
+    flash("Student permanently deleted.","success")
+    return redirect(url_for("archived_students"))
+
 @app.route("/students/<int:student_id>/archive", methods=["POST"])
+@admin_required
 def archive_students(student_id):
     if "user_id" not in session:
         return redirect(url_for("login"))
+    
     from database.database import deactivate_student
+
     deactivate_student(student_id)
     flash("Student archived successfully.","success")
     return redirect(url_for("students"))
@@ -157,26 +648,37 @@ def attendance():
         return redirect(url_for("login"))
 
     if request.method == "POST":
-        session_id = start_attendance_session()
+        try:
+            session_id = start_attendance_session()
+            reload_model()
+        except RuntimeError as error:
+            flash(str(error), "error")
+            return redirect(url_for("attendance"))
+
+        camera_error = None
 
         try:
             run_camera_attendance(session_id)
         except Exception as error:
-            flash(f"Attendance camera error: {error}","error")
-            return redirect(url_for("attendance"))
+            camera_error = error
         finally:
             end_attendance_session(session_id)
 
+        if camera_error:
+            flash(f"Attendance camera error: {camera_error}", "error")
+
         mark_absent_students(session_id)
         records = get_attendance_for_session(session_id)
+        attendance_session = get_attendance_session(session_id)
 
         return render_template(
             "attendance.html",
             records=records,
-            session_id = session_id
+            session_id = session_id,
+            attendance_session = attendance_session
         )
-
-    return render_template("attendance.html")
+    active_session = get_active_attendance_session()
+    return render_template("attendance.html",active_session=active_session)
 
 @app.route("/attendance/history")
 def attendance_history():
@@ -195,6 +697,36 @@ def attendance_history():
         sessions = sessions,
         session_counts=session_counts
     )
+
+@app.route("/attendance/active")
+def active_attendance():
+    if "user_id" not in session:
+        return redirect(url_for("login"))
+
+    active_session = get_active_attendance_session()
+    return render_template(
+        "active_attendance.html",
+        active_session = active_session
+    )
+
+@app.route("/attendance/active/end", methods=["POST"])
+def end_active_attendance():
+    if "user_id" not in session:
+        return redirect(url_for("login"))
+    active_session = get_active_attendance_session()
+
+    if active_session is None:
+        flash("There is no active attendance session.","error")
+        return redirect(url_for("active_attendance"))
+
+    from datetime import datetime
+    complete_attendance_session(
+        active_session["id"],
+        datetime.now().strftime("%H:%M:%S")
+    )
+    flash("Active attendance session ended successfully.","success")
+    return redirect(url_for("active_attendance"))
+
 @app.route("/students/<int:student_id>/attendance")
 def student_attendance_history(student_id):
     if "user_id" not in session:
@@ -209,11 +741,29 @@ def student_attendance_history(student_id):
         return "Student not found", 404
 
     records = get_attendance_for_student(student_id)
+    total_sessions = len(records)
+    present_count = sum(
+        1 for record in records
+        if record["status"] =="Present"
+    )
+    absent_count = sum(
+        1 for record in records
+        if record["status"]=="Absent"
+    )
+    attendance_rate = (
+        (present_count/total_sessions)* 100
+        if total_sessions>0
+        else 0
+    )
 
     return render_template(
         "student_attendance_history.html",
         student=student,
-        records=records
+        records=records,
+        total_sessions = total_sessions,
+        present_count = present_count,
+        absent_count = absent_count,
+        attendance_rate = attendance_rate
     )
 
 @app.route("/attendance/history/<int:session_id>")
@@ -224,14 +774,17 @@ def attendance_history_detail(session_id):
     from database.database import get_attendance_for_session
     
     records = get_attendance_for_session(session_id)
+    attendance_session = get_attendance_session(session_id)
 
     return render_template(
         "attendance_session_detail.html",
         session_id = session_id,
-        records=records
+        records=records,
+        attendance_session = attendance_session
     )
 
 @app.route("/students/register", methods=["GET","POST"])
+@admin_required
 def register_student_page():
     if "user_id" not in session:
         return redirect(url_for("login"))
@@ -241,6 +794,7 @@ def register_student_page():
         department = request.form.get("department")
         semester= request.form.get("semester")
         course_code = request.form.get("course_code")
+        registration_completed = False
         try:
             register_student(
                 student_id,
@@ -249,22 +803,23 @@ def register_student_page():
                 semester,
                 course_code
             )
-            if not has_face_samples(name):
-                capture_face_samples(name,40)
+            if not has_face_samples(student_id):
+                capture_face_samples(student_id,40)
 
-                if not has_face_samples(name):
-                    student =  get_student_by_student_id(student_id)
-                    if student:
-                        delete_student(student["id"])
-
-                    shutil.rmtree(
-                        get_student_face_directory(name),
-                        ignore_errors=True
-                    )
+                if not has_face_samples(student_id):
                     raise ValueError("Face registration was incomplete. Please capture all 40 samples.")
 
             train_model()
-        except ValueError as error:
+            registration_completed = True
+        except (ValueError, RuntimeError) as error:
+            if not registration_completed:
+                student = get_student_by_student_id(student_id)
+                if student:
+                    delete_student(student["id"])
+                shutil.rmtree(
+                    get_student_face_directory(student_id),
+                    ignore_errors=True
+                )
             return render_template(
                 "register.html",
                 error=str(error),
@@ -278,6 +833,55 @@ def register_student_page():
         return redirect(url_for("students"))
     
     return render_template("register.html")
+
+def test_update_student_face(monkeypatch):
+
+    from recognition import face_registration
+    from recognition import trainer
+
+    app_module.app.config["TESTING"] = True
+
+    capture_called = False
+    train_called = False
+
+    def fake_capture_face_samples(student_id, sample_count):
+        nonlocal capture_called
+
+        assert student_id == "RUP001"
+        assert sample_count == 60
+
+        capture_called = True
+
+    def fake_train_model():
+        nonlocal train_called
+        train_called = True
+
+    monkeypatch.setattr(
+        face_registration,
+        "capture_face_samples",
+        fake_capture_face_samples
+    )
+
+    monkeypatch.setattr(
+        trainer,
+        "train_model",
+        fake_train_model
+    )
+
+    client = app_module.app.test_client()
+
+    with client.session_transaction() as session:
+        session["user_id"] = 1
+
+    response = client.post(
+        "/students/398/face/update"
+    )
+
+    assert response.status_code == 302
+    assert response.location.endswith("/students")
+
+    assert capture_called is True
+    assert train_called is True
 
 @app.route("/logout")
 def logout():

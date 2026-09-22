@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Active Attendance - AI Attendance System</title>
+
+    <link
+        rel="stylesheet"
+        href="{{ url_for('static', filename='css/style.css') }}"
+    >
+</head>
+
+<body>
+
+<div class="container">
+
+    <div class="page-header">
+        <h1>Active Attendance Session</h1>
+        <p>View the currently active attendance session.</p>
+    </div>
+
+    {% if active_session %}
+
+        <div class="attendance-start-card">
+
+            <h2>Session #{{ active_session["id"] }}</h2>
+
+            <p>
+                <strong>Date:</strong>
+                {{ active_session["date"] }}
+            </p>
+
+            <p>
+                <strong>Start Time:</strong>
+                {{ active_session["start_time"] }}
+            </p>
+
+            <p>
+                <strong>Status:</strong>
+                {{ active_session["status"] }}
+            </p>
+            <form
+                method="POST"
+                action="{{ url_for('end_active_attendance') }}"
+            >
+                <button
+                    type="submit"
+                    class="btn btn-danger"
+                >
+                    End Attendance Session
+                </button>
+            </form>
+
+        </div>
+
+    {% else %}
+
+        <div class="attendance-start-card">
+            <h2>No Active Session</h2>
+
+            <p>
+                There is currently no attendance session running.
+            </p>
+        </div>
+
+    {% endif %}
+
+    <div class="page-actions">
+
+        <a
+            href="{{ url_for('attendance') }}"
+            class="btn btn-secondary"
+        >
+            Back to Attendance
+        </a>
+
+        <a
+            href="{{ url_for('dashboard') }}"
+            class="btn btn-secondary"
+        >
+            Back to Dashboard
+        </a>
+
+    </div>
+
+</div>
+
+</body>
+</html>

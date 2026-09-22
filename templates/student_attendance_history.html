@@ -63,6 +63,31 @@
         </div>
 
     </div>
+        <!-- Attendance Summary -->
+
+    <div class="summary-container">
+
+        <div class="summary-card">
+            <h3>Total Sessions</h3>
+            <p>{{ total_sessions }}</p>
+        </div>
+
+        <div class="summary-card">
+            <h3>Present</h3>
+            <p>{{ present_count }}</p>
+        </div>
+
+        <div class="summary-card">
+            <h3>Absent</h3>
+            <p>{{ absent_count }}</p>
+        </div>
+
+        <div class="summary-card">
+            <h3>Attendance Rate</h3>
+            <p>{{ "%.1f"|format(attendance_rate) }}%</p>
+        </div>
+
+    </div>
 
 
     <!-- Attendance History -->
@@ -124,7 +149,7 @@
                             </td>
 
                             <td>
-                                {{ record["timestamp"] }}
+                                {{ record["timestamp"][:19] }}
                             </td>
 
                         </tr>
