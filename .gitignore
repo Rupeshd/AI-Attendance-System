@@ -5,38 +5,33 @@ venv/
 __pycache__/
 *.pyc
 *.pyo
+.pytest_cache/
+
+
+.env
+.env.*
+!.env.example
 
 # SQLite database
-*.db
+attendance.db
+database/attendance.db
+
 
 # Student face images
 recognition/known_faces/
-
+recognition/trainer.yml
+recognition/names.json
+recognition/known_faces_backup_before_id_migration/
 # Captured camera images
 camera/captured_images/
 
-# Trained OpenCV model
-recognition/trainer.yml
+# Database backups
+database/*backup*.db
 
-# Environment variables / secrets
-.env
-
-# IDE files
-.vscode/
-.idea/
 
 # Windows files
 Thumbs.db
 
-venv/
-__pycache__/
-*.pyc
-.pytest_cache/
-
-attendance.db
-
-camera/captured_images/
-recognition/known_faces/
 
 .vscode/
 .idea/

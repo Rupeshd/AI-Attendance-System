@@ -1,6 +1,7 @@
 import sqlite3
 import os
 
+
 DATABASE_PATH = os.path.join(os.path.dirname(__file__), "attendance.db")
 
 def get_connection():
@@ -311,6 +312,21 @@ def initialize_database():
             UNIQUE(session_id, student_id)
         )
   """)
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS audit_logs (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER,
+            username TEXT NOT NULL,
+            action TEXT NOT NULL,
+            target TEXT,
+            details TEXT,
+            timestamp TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+            FOREIGN KEY (user_id)
+                REFERENCES users(id)
+    )
+""")
+    
     connection.commit()
     connection.close()
 
@@ -815,6 +831,53 @@ def get_overall_attendance_total():
     result = cursor.fetchone()
     connection.close()
     return result
+
+def add_audit_log(user_id, username, action, target=None, details=None):
+    connection = get_connection()
+    cursor = connection.cursor()
+
+    cursor.execute("""
+        INSERT INTO audit_logs (
+            user_id,
+            username,
+            action,
+            target,
+            details
+        )
+        VALUES (?, ?, ?, ?, ?)
+    """, (
+        user_id,
+        username,
+        action,
+        target,
+        details
+    ))
+
+    connection.commit()
+    connection.close()
+
+
+def get_all_audit_logs():
+    connection = get_connection()
+    cursor = connection.cursor()
+
+    cursor.execute("""
+        SELECT
+            id,
+            user_id,
+            username,
+            action,
+            target,
+            details,
+            timestamp
+        FROM audit_logs
+        ORDER BY id DESC
+    """)
+
+    logs = cursor.fetchall()
+    connection.close()
+
+    return logs
 
 
 if __name__ == "__main__":

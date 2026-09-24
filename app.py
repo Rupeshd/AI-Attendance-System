@@ -33,6 +33,7 @@ from database.database import (
     get_user_by_id,
     reset_user_password
 )
+from database.database import initialize_database
 from recognition.face_recognition import reload_model
 from auth.password import hash_password
 
@@ -46,7 +47,9 @@ from functools import wraps
 app = Flask(__name__)
 load_dotenv()
 
-app.secret_key = os.getenv("SECRET_KEY")
+app.config["SECRET_KEY"] = os.getenv("SECRET_KEY")
+
+initialize_database()
 
 def admin_required(function):
 
@@ -248,6 +251,7 @@ def reset_user_password_route(user_id):
 
     flash(f"Password reset successfully for '{user['username']}'.", "success")
     return redirect(url_for("users"))
+
     
 @app.route("/login", methods=["GET","POST"])
 def login():
