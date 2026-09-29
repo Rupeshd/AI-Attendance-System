@@ -1,187 +1,582 @@
 <!DOCTYPE html>
 <html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>Attendance - AI Attendance System</title>
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0"
+    >
+
+    <title>
+        Attendance - AI Attendance System
+    </title>
 
     <link
         rel="stylesheet"
-        href="{{ url_for('static', filename='css/style.css') }}"
+        href="{{ url_for(
+            'static',
+            filename='css/style.css'
+        ) }}"
     >
+
 </head>
+
 
 <body>
 
 <div class="container">
 
-    {% with messages = get_flashed_messages(with_categories=true) %}
+
+    <!-- ==========================================
+         FLASH MESSAGES
+         ========================================== -->
+
+    {% with messages = get_flashed_messages(
+        with_categories=true
+    ) %}
+
         {% if messages %}
+
             {% for category, message in messages %}
-                <div class="alert alert-{{ category }}">
+
+                <div
+                    class="alert alert-{{ category }}"
+                >
                     {{ message }}
                 </div>
+
             {% endfor %}
+
         {% endif %}
+
     {% endwith %}
 
+
+    <!-- ==========================================
+         PAGE HEADER
+         ========================================== -->
+
     <div class="page-header">
-        <h1>Attendance</h1>
-        <p>Start an AI-powered attendance session using face recognition.</p>
-    </div>
 
-    <div class="attendance-start-card">
-
-        <h2>Start Attendance Session</h2>
+        <h1>
+            Attendance
+        </h1>
 
         <p>
-            Click the button below to start the camera and begin
-            recognizing registered students.
+            Start an AI-powered attendance session
+            using face recognition.
         </p>
 
-        {% if active_session %}
+    </div>
+
+
+    <!-- ==========================================
+         BROWSER ATTENDANCE MODE
+         ========================================== -->
+
+    {% if browser_mode|default(false) %}
+
+
+        <div
+            class="attendance-start-card"
+            id="browserAttendance"
+            data-session-id="{{ session_id }}"
+        >
+
+
+            <h2>
+                Live Attendance
+            </h2>
+
 
             <p>
-                <strong>Active Session:</strong>
-                #{{ active_session["id"] }}
+                Attendance Session:
+                <strong>
+                    #{{ session_id }}
+                </strong>
             </p>
 
-            <a
-                href="{{ url_for('active_attendance') }}"
-                class="btn btn-secondary"
-            >
-                View Active Session
-            </a>
 
-        {% else %}
+            <!-- ======================================
+                 CAMERA
+                 ====================================== -->
 
-            <form
-                method="POST"
-                id="attendance-form"
+            <div
+                id="cameraWrapper"
+                style="
+                    position: relative;
+                    max-width: 760px;
+                    margin: 20px auto;
+                    overflow: hidden;
+                    border-radius: 12px;
+                    background: #111;
+                "
             >
+
+                <video
+                    id="attendanceVideo"
+                    autoplay
+                    playsinline
+                    muted
+                    style="
+                        display: block;
+                        width: 100%;
+                        height: auto;
+                        background: #111;
+                    "
+                ></video>
+
+
+                <!-- Recognition overlay -->
+
+                <canvas
+                    id="attendanceOverlay"
+                    style="
+                        position: absolute;
+                        top: 0;
+                        left: 0;
+                        width: 100%;
+                        height: 100%;
+                        pointer-events: none;
+                    "
+                ></canvas>
+
+
+                <!-- Hidden frame capture canvas -->
+
+                <canvas
+                    id="attendanceCanvas"
+                    style="display: none;"
+                ></canvas>
+
+            </div>
+
+
+            <!-- ======================================
+                 ATTENDANCE COUNT
+                 ====================================== -->
+
+            <div
+                style="
+                    text-align: center;
+                    margin-top: 20px;
+                "
+            >
+
+                <h3>
+
+                    Students Marked Present:
+
+                    <span id="presentCount">
+                        0
+                    </span>
+
+                </h3>
+
+
+                <!-- Present students -->
+
+                <div
+                    id="presentStudentsList"
+                    style="
+                        max-width: 760px;
+                        margin: 15px auto;
+                        text-align: left;
+                    "
+                >
+
+                    <p>
+                        No students marked present yet.
+                    </p>
+
+                </div>
+
+
+                <!-- Camera status -->
+
+                <p id="attendanceStatus">
+
+                    Starting camera...
+
+                </p>
+
+            </div>
+
+
+            <!-- ======================================
+                 CURRENT RECOGNITION RESULTS
+                 ====================================== -->
+
+            <div
+                id="recognitionResults"
+                style="
+                    max-width: 760px;
+                    margin: 20px auto;
+                    text-align: left;
+                "
+            ></div>
+
+
+            <!-- ======================================
+                 END BUTTON
+                 ====================================== -->
+
+            <div class="page-actions">
 
                 <button
-                    type="submit"
+                    type="button"
+                    id="endAttendanceButton"
                     class="btn btn-primary"
-                    id="start-attendance-button"
                 >
-                    Start Attendance
+                    End Attendance
                 </button>
 
-            </form>
+            </div>
 
-        {% endif %}
 
-    </div>
+        </div>
+
+
+    {% else %}
+
+
+        <!-- ==========================================
+             ATTENDANCE START PAGE
+             ========================================== -->
+
+        <div class="attendance-start-card">
+
+
+            <h2>
+                Start Attendance Session
+            </h2>
+
+
+            <p>
+                Click the button below to start the
+                browser camera and begin recognizing
+                registered students.
+            </p>
+
+
+            {% if active_session %}
+
+
+                <p>
+
+                    <strong>
+                        Active Session:
+                    </strong>
+
+                    #{{ active_session["id"] }}
+
+                </p>
+
+
+                <a
+                    href="{{ url_for(
+                        'active_attendance'
+                    ) }}"
+                    class="btn btn-secondary"
+                >
+                    View Active Session
+                </a>
+
+
+            {% else %}
+
+
+                <form
+                    method="POST"
+                    action="{{ url_for(
+                        'start_browser_attendance'
+                    ) }}"
+                    id="attendance-form"
+                >
+
+                    <button
+                        type="submit"
+                        class="btn btn-primary"
+                        id="start-attendance-button"
+                    >
+                        Start Attendance
+                    </button>
+
+                </form>
+
+
+            {% endif %}
+
+
+        </div>
+
+
+    {% endif %}
+
+
+    <!-- ==========================================
+         COMPLETED ATTENDANCE RESULTS
+         ========================================== -->
 
     {% if records %}
 
+
         <div class="attendance-results">
 
+
             <div class="page-header">
-                <h2>Attendance Results</h2>
-                <p>Results for the completed attendance session.</p>
+
+                <h2>
+                    Attendance Results
+                </h2>
+
+                <p>
+                    Results for the completed
+                    attendance session.
+                </p>
+
             </div>
+
+
+            <!-- ======================================
+                 SUMMARY
+                 ====================================== -->
 
             <div class="summary-container">
 
-                <div class="summary-card">
-                    <h3>Session ID</h3>
-                    <p>{{ session_id }}</p>
-                </div>
 
                 <div class="summary-card">
-                    <h3>Total Students</h3>
-                    <p>{{ records|length }}</p>
-                </div>
 
-                <div class="summary-card">
-                    <h3>Date</h3>
-                    <p>{{ attendance_session["date"] }}</p>
-                </div>
+                    <h3>
+                        Session ID
+                    </h3>
 
-                <div class="summary-card">
-                    <h3>Start Time</h3>
-                    <p>{{ attendance_session["start_time"] }}</p>
-                </div>
-
-                <div class="summary-card">
-                    <h3>End Time</h3>
-                    <p>{{ attendance_session["end_time"] }}</p>
-                </div>
-
-                <div class="summary-card">
-                    <h3>Present</h3>
                     <p>
-                        {{ records|selectattr("status", "equalto", "Present")|list|length }}
+                        {{ session_id }}
                     </p>
+
                 </div>
 
+
                 <div class="summary-card">
-                    <h3>Absent</h3>
+
+                    <h3>
+                        Total Students
+                    </h3>
+
                     <p>
-                        {{ records|selectattr("status", "equalto", "Absent")|list|length }}
+                        {{ records|length }}
                     </p>
+
                 </div>
+
+
+                <div class="summary-card">
+
+                    <h3>
+                        Date
+                    </h3>
+
+                    <p>
+                        {{ attendance_session["date"] }}
+                    </p>
+
+                </div>
+
+
+                <div class="summary-card">
+
+                    <h3>
+                        Start Time
+                    </h3>
+
+                    <p>
+                        {{ attendance_session["start_time"] }}
+                    </p>
+
+                </div>
+
+
+                <div class="summary-card">
+
+                    <h3>
+                        End Time
+                    </h3>
+
+                    <p>
+                        {{ attendance_session["end_time"] }}
+                    </p>
+
+                </div>
+
+
+                <div class="summary-card">
+
+                    <h3>
+                        Present
+                    </h3>
+
+                    <p>
+                        {{
+                            records
+                            | selectattr(
+                                "status",
+                                "equalto",
+                                "Present"
+                            )
+                            | list
+                            | length
+                        }}
+                    </p>
+
+                </div>
+
+
+                <div class="summary-card">
+
+                    <h3>
+                        Absent
+                    </h3>
+
+                    <p>
+                        {{
+                            records
+                            | selectattr(
+                                "status",
+                                "equalto",
+                                "Absent"
+                            )
+                            | list
+                            | length
+                        }}
+                    </p>
+
+                </div>
+
 
             </div>
+
+
+            <!-- ======================================
+                 RESULTS TABLE
+                 ====================================== -->
 
             <div class="table-container">
 
+
                 <table class="report-table">
 
+
                     <thead>
+
                         <tr>
-                            <th>Student ID</th>
-                            <th>Name</th>
-                            <th>Status</th>
-                            <th>Time</th>
+
+                            <th>
+                                Student ID
+                            </th>
+
+                            <th>
+                                Name
+                            </th>
+
+                            <th>
+                                Status
+                            </th>
+
+                            <th>
+                                Time
+                            </th>
+
                         </tr>
+
                     </thead>
+
 
                     <tbody>
 
+
                         {% for record in records %}
 
-                        <tr>
 
-                            <td>{{ record["student_code"] }}</td>
+                            <tr>
 
-                            <td>{{ record["name"] }}</td>
 
-                            <td>
-                                <span class="attendance-status {{ record['status']|lower }}">
-                                    {{ record["status"] }}
-                                </span>
-                            </td>
+                                <td>
+                                    {{ record["student_code"] }}
+                                </td>
 
-                            <td>{{ record["timestamp"][:19] }}</td>
 
-                        </tr>
+                                <td>
+                                    {{ record["name"] }}
+                                </td>
+
+
+                                <td>
+
+                                    <span
+                                        class="
+                                            attendance-status
+                                            {{ record['status']|lower }}
+                                        "
+                                    >
+                                        {{ record["status"] }}
+                                    </span>
+
+                                </td>
+
+
+                                <td>
+                                    {{ record["timestamp"][:19] }}
+                                </td>
+
+
+                            </tr>
+
 
                         {% endfor %}
 
+
                     </tbody>
+
 
                 </table>
 
+
             </div>
-        <div class="page-actions">
+
+
+            <div class="page-actions">
+
 
                 <a
-                    href="{{ url_for('attendance_history_detail', session_id=session_id) }}"
+                    href="{{ url_for(
+                        'attendance_history_detail',
+                        session_id=session_id
+                    ) }}"
                     class="btn btn-secondary"
                 >
                     View Session Details
                 </a>
 
+
             </div>
+
+
         </div>
+
 
     {% endif %}
 
+
+    <!-- ==========================================
+         NAVIGATION
+         ========================================== -->
+
     <div class="page-actions">
+
 
         <a
             href="/attendance/history"
@@ -190,6 +585,7 @@
             View Attendance History
         </a>
 
+
         <a
             href="/dashboard"
             class="btn btn-secondary"
@@ -197,31 +593,1263 @@
             Back to Dashboard
         </a>
 
+
     </div>
+
 
 </div>
 
+
 <script>
 
-    const attendanceForm = document.getElementById("attendance-form");
-    const startAttendanceButton = document.getElementById(
-        "start-attendance-button"
-    );
 
-    if (attendanceForm && startAttendanceButton) {
+    /*
+     * ==========================================
+     * DOM ELEMENTS
+     * ==========================================
+     */
 
-        attendanceForm.addEventListener("submit", function () {
+    const video =
+        document.getElementById(
+            "attendanceVideo"
+        );
 
-            startAttendanceButton.disabled = true;
 
-            startAttendanceButton.textContent =
-                "Attendance Camera Running...";
+    const canvas =
+        document.getElementById(
+            "attendanceCanvas"
+        );
 
-        });
+
+    const overlay =
+        document.getElementById(
+            "attendanceOverlay"
+        );
+
+
+    const statusElement =
+        document.getElementById(
+            "attendanceStatus"
+        );
+
+
+    const presentCountElement =
+        document.getElementById(
+            "presentCount"
+        );
+
+
+    const presentStudentsList =
+        document.getElementById(
+            "presentStudentsList"
+        );
+
+
+    const resultsElement =
+        document.getElementById(
+            "recognitionResults"
+        );
+
+
+    const endButton =
+        document.getElementById(
+            "endAttendanceButton"
+        );
+
+
+    const browserAttendance =
+        document.getElementById(
+            "browserAttendance"
+        );
+
+
+    /*
+     * ==========================================
+     * CAMERA ATTENDANCE
+     * ==========================================
+     */
+
+    if (
+        video &&
+        canvas &&
+        overlay &&
+        statusElement &&
+        presentCountElement &&
+        presentStudentsList &&
+        resultsElement &&
+        endButton &&
+        browserAttendance
+    ) {
+
+
+        const sessionId =
+            browserAttendance.dataset.sessionId;
+
+
+        let stream = null;
+
+        let captureTimer = null;
+
+        let requestInProgress = false;
+
+
+        /*
+         * Present students.
+         *
+         * Map:
+         *
+         * student ID -> student name
+         */
+
+        const presentStudents =
+            new Map();
+
+
+        /*
+         * ==========================================
+         * STATUS
+         * ==========================================
+         */
+
+        function setStatus(message) {
+
+            statusElement.textContent =
+                message;
+
+        }
+
+
+        /*
+         * ==========================================
+         * HTML ESCAPING
+         * ==========================================
+         */
+
+        function escapeHtml(value) {
+
+            return String(value ?? "")
+                .replace(
+                    /&/g,
+                    "&amp;"
+                )
+                .replace(
+                    /</g,
+                    "&lt;"
+                )
+                .replace(
+                    />/g,
+                    "&gt;"
+                )
+                .replace(
+                    /"/g,
+                    "&quot;"
+                )
+                .replace(
+                    /'/g,
+                    "&#039;"
+                );
+
+        }
+
+
+        /*
+         * ==========================================
+         * PRESENT COUNT
+         * ==========================================
+         */
+
+        function updatePresentCount() {
+
+            presentCountElement.textContent =
+                presentStudents.size;
+
+
+            if (
+                presentStudents.size === 0
+            ) {
+
+                presentStudentsList.innerHTML =
+                    "<p>No students marked present yet.</p>";
+
+                return;
+            }
+
+
+            presentStudentsList.innerHTML =
+                Array.from(
+                    presentStudents.entries()
+                )
+                .map(
+                    function([
+                        studentCode,
+                        studentName
+                    ]) {
+
+                        return `
+                            <div
+                                style="
+                                    padding: 12px;
+                                    margin-bottom: 8px;
+                                    border-radius: 8px;
+                                    background: #f3f4f6;
+                                "
+                            >
+
+                                <strong>
+                                    ${escapeHtml(
+                                        studentName
+                                    )}
+                                </strong>
+
+                                <div
+                                    style="
+                                        margin-top: 4px;
+                                        font-size: 0.9em;
+                                    "
+                                >
+                                    Student ID:
+                                    ${escapeHtml(
+                                        studentCode
+                                    )}
+                                </div>
+
+                                <div
+                                    style="
+                                        margin-top: 4px;
+                                    "
+                                >
+                                    Status:
+                                    <strong>
+                                        Present
+                                    </strong>
+                                </div>
+
+                            </div>
+                        `;
+
+                    }
+                )
+                .join("");
+
+        }
+
+
+        /*
+         * ==========================================
+         * DRAW CAMERA OVERLAY
+         * ==========================================
+         */
+
+        function drawRecognitionOverlay(
+            detections
+        ) {
+
+            /*
+             * Make overlay canvas match
+             * actual camera resolution.
+             */
+
+            if (
+                video.videoWidth === 0 ||
+                video.videoHeight === 0
+            ) {
+
+                return;
+
+            }
+
+
+            overlay.width =
+                video.videoWidth;
+
+            overlay.height =
+                video.videoHeight;
+
+
+            const context =
+                overlay.getContext("2d");
+
+
+            context.clearRect(
+                0,
+                0,
+                overlay.width,
+                overlay.height
+            );
+
+
+            if (
+                !detections ||
+                detections.length === 0
+            ) {
+
+                return;
+
+            }
+
+
+            detections.forEach(
+                function(item) {
+
+
+                    if (!item.box) {
+
+                        return;
+
+                    }
+
+
+                    const x =
+                        Number(item.box.x);
+
+
+                    const y =
+                        Number(item.box.y);
+
+
+                    const width =
+                        Number(item.box.width);
+
+
+                    const height =
+                        Number(item.box.height);
+
+
+                    let borderColor =
+                        "#2563eb";
+
+
+                    if (
+                        item.status ===
+                        "Present"
+                        ||
+                        item.status ===
+                        "Already Present"
+                    ) {
+
+                        borderColor =
+                            "#16a34a";
+
+                    }
+                    else if (
+                        item.status ===
+                        "Unknown"
+                    ) {
+
+                        borderColor =
+                            "#dc2626";
+
+                    }
+
+
+                    /*
+                     * Draw face rectangle.
+                     */
+
+                    context.strokeStyle =
+                        borderColor;
+
+                    context.lineWidth =
+                        4;
+
+
+                    context.strokeRect(
+                        x,
+                        y,
+                        width,
+                        height
+                    );
+
+
+                    /*
+                     * Build label.
+                     */
+
+                    const name =
+                        item.student_name ||
+                        "Unknown";
+
+
+                    const code =
+                        item.student_code ||
+                        "";
+
+
+                    const confidence =
+                        item.confidence ??
+                        "-";
+
+
+                    const status =
+                        item.status ||
+                        "Unknown";
+
+
+                    let label =
+                        name;
+
+
+                    if (code) {
+
+                        label +=
+                            " | " +
+                            code;
+
+                    }
+
+
+                    label +=
+                        " | " +
+                        confidence;
+
+
+                    label +=
+                        " | " +
+                        status;
+
+
+                    /*
+                     * Label font.
+                     */
+
+                    context.font =
+                        "bold 20px Arial";
+
+
+                    const textMetrics =
+                        context.measureText(
+                            label
+                        );
+
+
+                    const textWidth =
+                        textMetrics.width;
+
+
+                    const textHeight =
+                        28;
+
+
+                    const labelX =
+                        x;
+
+
+                    const labelY =
+                        Math.max(
+                            0,
+                            y - textHeight
+                        );
+
+
+                    /*
+                     * Label background.
+                     */
+
+                    context.fillStyle =
+                        "rgba(0, 0, 0, 0.75)";
+
+
+                    context.fillRect(
+                        labelX,
+                        labelY,
+                        textWidth + 16,
+                        textHeight
+                    );
+
+
+                    /*
+                     * Label text.
+                     */
+
+                    context.fillStyle =
+                        "#ffffff";
+
+
+                    context.fillText(
+                        label,
+                        labelX + 8,
+                        labelY + 20
+                    );
+
+                }
+            );
+
+        }
+
+
+        /*
+         * ==========================================
+         * DISPLAY DETECTIONS
+         * ==========================================
+         */
+
+        function displayDetections(
+            detections
+        ) {
+
+            /*
+             * Always update overlay.
+             */
+
+            drawRecognitionOverlay(
+                detections
+            );
+
+
+            /*
+             * No face.
+             */
+
+            if (
+                !detections ||
+                detections.length === 0
+            ) {
+
+                resultsElement.innerHTML =
+                    "<p>No face detected.</p>";
+
+                return;
+
+            }
+
+
+            /*
+             * Update present map.
+             */
+
+            detections.forEach(
+                function(item) {
+
+                    if (
+                        item.student_code &&
+                        item.student_name &&
+                        (
+                            item.status ===
+                            "Present"
+                            ||
+                            item.status ===
+                            "Already Present"
+                        )
+                    ) {
+
+                        presentStudents.set(
+                            item.student_code,
+                            item.student_name
+                        );
+
+                    }
+
+                }
+            );
+
+
+            updatePresentCount();
+
+
+            /*
+             * Current detection cards.
+             */
+
+            resultsElement.innerHTML =
+                detections
+                    .map(
+                        function(item) {
+
+                            const studentCode =
+                                item.student_code ||
+                                "Unknown";
+
+
+                            const studentName =
+                                item.student_name ||
+                                "Unknown";
+
+
+                            const confidence =
+                                item.confidence ??
+                                "-";
+
+
+                            const status =
+                                item.status ||
+                                "Unknown";
+
+
+                            return `
+                                <div
+                                    style="
+                                        padding: 12px;
+                                        margin-bottom: 8px;
+                                        border-radius: 8px;
+                                        background: #f3f4f6;
+                                    "
+                                >
+
+                                    <strong>
+                                        ${escapeHtml(
+                                            studentName
+                                        )}
+                                    </strong>
+
+                                    <div
+                                        style="
+                                            margin-top: 4px;
+                                            font-size: 0.9em;
+                                        "
+                                    >
+                                        Student ID:
+                                        ${escapeHtml(
+                                            studentCode
+                                        )}
+                                    </div>
+
+                                    <div
+                                        style="
+                                            margin-top: 4px;
+                                        "
+                                    >
+                                        Confidence:
+                                        ${escapeHtml(
+                                            confidence
+                                        )}
+                                    </div>
+
+                                    <div
+                                        style="
+                                            margin-top: 4px;
+                                        "
+                                    >
+                                        Status:
+
+                                        <strong>
+                                            ${escapeHtml(
+                                                status
+                                            )}
+                                        </strong>
+
+                                    </div>
+
+                                </div>
+                            `;
+
+                        }
+                    )
+                    .join("");
+
+        }
+
+
+        /*
+         * ==========================================
+         * START CAMERA
+         * ==========================================
+         */
+
+        async function startAttendanceCamera() {
+
+            try {
+
+
+                if (
+                    !navigator.mediaDevices ||
+                    !navigator.mediaDevices
+                        .getUserMedia
+                ) {
+
+                    throw new Error(
+                        "Browser camera API is unavailable."
+                    );
+
+                }
+
+
+                stream =
+                    await navigator
+                        .mediaDevices
+                        .getUserMedia({
+
+                            video: {
+
+                                width: {
+                                    ideal: 1280
+                                },
+
+                                height: {
+                                    ideal: 720
+                                },
+
+                                facingMode:
+                                    "user"
+
+                            },
+
+                            audio: false
+
+                        });
+
+
+                video.srcObject =
+                    stream;
+
+
+                setStatus(
+                    "Camera started. Look at the camera."
+                );
+
+
+                captureTimer =
+                    setInterval(
+                        captureAttendanceFrame,
+                        800
+                    );
+
+
+            }
+            catch (error) {
+
+
+                console.error(
+                    "Camera error:",
+                    error
+                );
+
+
+                setStatus(
+                    "Could not access the camera. Please allow camera permission."
+                );
+
+            }
+
+        }
+
+
+        /*
+         * ==========================================
+         * STOP CAMERA
+         * ==========================================
+         */
+
+        function stopAttendanceCamera() {
+
+
+            if (captureTimer) {
+
+                clearInterval(
+                    captureTimer
+                );
+
+                captureTimer = null;
+
+            }
+
+
+            if (stream) {
+
+                stream
+                    .getTracks()
+                    .forEach(
+                        function(track) {
+
+                            track.stop();
+
+                        }
+                    );
+
+
+                stream = null;
+
+            }
+
+
+            video.srcObject =
+                null;
+
+
+            if (overlay) {
+
+                const context =
+                    overlay.getContext("2d");
+
+                context.clearRect(
+                    0,
+                    0,
+                    overlay.width,
+                    overlay.height
+                );
+
+            }
+
+        }
+
+
+        /*
+         * ==========================================
+         * CAPTURE FRAME
+         * ==========================================
+         */
+
+        async function captureAttendanceFrame() {
+
+
+            if (
+                requestInProgress ||
+                !stream
+            ) {
+
+                return;
+
+            }
+
+
+            if (
+                video.videoWidth === 0 ||
+                video.videoHeight === 0
+            ) {
+
+                return;
+
+            }
+
+
+            requestInProgress =
+                true;
+
+
+            canvas.width =
+                video.videoWidth;
+
+
+            canvas.height =
+                video.videoHeight;
+
+
+            const context =
+                canvas.getContext("2d");
+
+
+            context.drawImage(
+                video,
+                0,
+                0,
+                canvas.width,
+                canvas.height
+            );
+
+
+            canvas.toBlob(
+                async function(blob) {
+
+
+                    try {
+
+
+                        if (!blob) {
+
+                            setStatus(
+                                "Could not capture camera frame."
+                            );
+
+                            return;
+
+                        }
+
+
+                        const response =
+                            await fetch(
+
+                                `/attendance/browser/${encodeURIComponent(
+                                    sessionId
+                                )}/frame`,
+
+                                {
+
+                                    method:
+                                        "POST",
+
+                                    headers: {
+
+                                        "Content-Type":
+                                            "image/jpeg"
+
+                                    },
+
+                                    body:
+                                        blob
+
+                                }
+
+                            );
+
+
+                        const result =
+                            await response.json();
+
+
+                        if (
+                            !response.ok ||
+                            !result.success
+                        ) {
+
+                            setStatus(
+                                result.error ||
+                                "Attendance processing failed."
+                            );
+
+                            return;
+
+                        }
+
+
+                        /*
+                         * Display recognition.
+                         */
+
+                        displayDetections(
+                            result.detections
+                        );
+
+
+                        /*
+                         * New students marked present.
+                         */
+
+                        if (
+                            result.newly_marked &&
+                            result.newly_marked.length >
+                                0
+                        ) {
+
+
+                            result.newly_marked
+                                .forEach(
+                                    function(
+                                        studentCode
+                                    ) {
+
+
+                                        const detection =
+                                            result
+                                                .detections
+                                                .find(
+                                                    function(
+                                                        item
+                                                    ) {
+
+                                                        return (
+                                                            item.student_code ===
+                                                            studentCode
+                                                        );
+
+                                                    }
+                                                );
+
+
+                                        const studentName =
+                                            detection &&
+                                            detection.student_name
+                                                ? detection.student_name
+                                                : studentCode;
+
+
+                                        presentStudents.set(
+                                            studentCode,
+                                            studentName
+                                        );
+
+                                    }
+                                );
+
+
+                            updatePresentCount();
+
+
+                            /*
+                             * Status message.
+                             */
+
+                            const markedNames =
+                                result
+                                    .newly_marked
+                                    .map(
+                                        function(
+                                            studentCode
+                                        ) {
+
+
+                                            const detection =
+                                                result
+                                                    .detections
+                                                    .find(
+                                                        function(
+                                                            item
+                                                        ) {
+
+                                                            return (
+                                                                item.student_code ===
+                                                                studentCode
+                                                            );
+
+                                                        }
+                                                    );
+
+
+                                            if (
+                                                detection &&
+                                                detection.student_name
+                                            ) {
+
+                                                return (
+                                                    detection.student_name +
+                                                    " (" +
+                                                    studentCode +
+                                                    ")"
+                                                );
+
+                                            }
+
+
+                                            return studentCode;
+
+                                        }
+                                    );
+
+
+                            setStatus(
+                                "Attendance marked for " +
+                                markedNames.join(
+                                    ", "
+                                )
+                            );
+
+
+                        }
+                        else if (
+                            result.detections &&
+                            result.detections.length >
+                                0
+                        ) {
+
+
+                            setStatus(
+                                "Face detected. Confirming recognition..."
+                            );
+
+
+                        }
+                        else {
+
+
+                            setStatus(
+                                "No face detected."
+                            );
+
+                        }
+
+
+                    }
+                    catch (error) {
+
+
+                        console.error(
+                            "Frame processing error:",
+                            error
+                        );
+
+
+                        setStatus(
+                            "Could not communicate with the server."
+                        );
+
+
+                    }
+                    finally {
+
+
+                        requestInProgress =
+                            false;
+
+                    }
+
+
+                },
+
+                "image/jpeg",
+
+                0.85
+
+            );
+
+        }
+
+
+        /*
+         * ==========================================
+         * END ATTENDANCE
+         * ==========================================
+         */
+
+        async function endAttendance() {
+
+
+            endButton.disabled =
+                true;
+
+
+            stopAttendanceCamera();
+
+
+            setStatus(
+                "Ending attendance session..."
+            );
+
+
+            try {
+
+
+                const response =
+                    await fetch(
+
+                        `/attendance/browser/${encodeURIComponent(
+                            sessionId
+                        )}/end`,
+
+                        {
+
+                            method:
+                                "POST"
+
+                        }
+
+                    );
+
+
+                const result =
+                    await response.json();
+
+
+                if (
+                    !response.ok ||
+                    !result.success
+                ) {
+
+
+                    endButton.disabled =
+                        false;
+
+
+                    setStatus(
+                        result.error ||
+                        "Could not end attendance."
+                    );
+
+
+                    return;
+
+                }
+
+
+                window.location.href =
+                    result.redirect_url;
+
+
+            }
+            catch (error) {
+
+
+                console.error(
+                    "End attendance error:",
+                    error
+                );
+
+
+                endButton.disabled =
+                    false;
+
+
+                setStatus(
+                    "Could not end attendance session."
+                );
+
+            }
+
+        }
+
+
+        /*
+         * ==========================================
+         * EVENTS
+         * ==========================================
+         */
+
+        endButton.addEventListener(
+            "click",
+            endAttendance
+        );
+
+
+        window.addEventListener(
+            "beforeunload",
+            stopAttendanceCamera
+        );
+
+
+        /*
+         * Start camera automatically.
+         */
+
+        startAttendanceCamera();
+
+    }
+
+
+    /*
+     * ==========================================
+     * NORMAL ATTENDANCE PAGE
+     * ==========================================
+     */
+
+    else {
+
+
+        const attendanceForm =
+            document.getElementById(
+                "attendance-form"
+            );
+
+
+        const startAttendanceButton =
+            document.getElementById(
+                "start-attendance-button"
+            );
+
+
+        if (
+            attendanceForm &&
+            startAttendanceButton
+        ) {
+
+
+            attendanceForm.addEventListener(
+                "submit",
+                function() {
+
+
+                    startAttendanceButton.disabled =
+                        true;
+
+
+                    startAttendanceButton.textContent =
+                        "Starting Browser Camera...";
+
+                }
+            );
+
+        }
 
     }
 
 </script>
 
 </body>
+
 </html>

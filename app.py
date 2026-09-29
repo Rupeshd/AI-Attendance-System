@@ -43,6 +43,7 @@ import os
 import csv
 import sqlite3
 from functools import wraps
+browser_attendance_states = {}
 
 app = Flask(__name__)
 load_dotenv()
@@ -496,7 +497,7 @@ def edit_students(student_id):
 
     if student is None:
         return "Student not found",404
-    if request.method =='POST':
+    if request.method =="POST":
         student_code = student["student_id"]
         name = request.form["name"].strip()
         department = request.form.get("department") or None
@@ -570,6 +571,78 @@ def update_student_face(student_id):
         )
 
     return redirect(url_for("students"))
+
+@app.route("/students/<int:student_id>/face/update-browser",
+           methods = ["GET"])
+@admin_required
+def update_student_face_browser(student_id):
+    student = get_student_by_id(student_id)
+    if student is None:
+        return "Student not found",404
+    if student["active"] !=1:
+        flash(
+            "Cannot update face data for an archived student.",
+            "error"
+        )
+        return redirect(url_for("students"))
+
+    return render_template(
+        "register.html",
+        capture_mode = True,
+        registered_student_id = student["student_id"],
+        registered_student_name = student["name"],
+        required_samples = 40,
+        replace_existing = True
+    )
+    
+@app.route(
+        "/students/<string:student_code>/face/prepare-update", methods = ["POST"]
+)
+@admin_required
+def prepare_student_face_update(student_code):
+
+    student = get_student_by_student_id(
+        student_code
+    )
+
+    if student is None:
+        return {
+            "success": False,
+            "error": "Student not found."
+        }, 404
+
+    if student["active"] != 1:
+        return {
+            "success": False,
+            "error": (
+                "Cannot update face data for an archived student."
+            )
+        }, 400
+
+    try:
+
+        from recognition.face_registration import (
+            prepare_face_update
+        )
+
+        prepare_face_update(
+            student_code
+        )
+
+        return {
+            "success": True,
+            "message": (
+                "Face update prepared safely."
+            )
+        }
+
+    except Exception as error:
+
+        return {
+            "success": False,
+            "error": str(error)
+        }, 500
+
 
 @app.route("/students/archived")
 @admin_required
@@ -684,6 +757,201 @@ def attendance():
     active_session = get_active_attendance_session()
     return render_template("attendance.html",active_session=active_session)
 
+@app.route(
+    "/attendance/browser/start",
+    methods=["POST"]
+)
+def start_browser_attendance():
+
+    if "user_id" not in session:
+        return redirect(url_for("login"))
+
+    session_id = None
+
+    try:
+
+        session_id = start_attendance_session()
+
+        reload_model()
+
+        browser_attendance_states[
+            session_id
+        ] = {
+            "marked_names_codes": set(),
+            "recognition_history": {}
+        }
+
+        attendance_session = (
+            get_attendance_session(
+                session_id
+            )
+        )
+
+        return render_template(
+            "attendance.html",
+            browser_mode=True,
+            session_id=session_id,
+            attendance_session=attendance_session,
+            active_session=attendance_session,
+            records=None
+        )
+
+    except RuntimeError as error:
+
+        flash(
+            str(error),
+            "error"
+        )
+
+        return redirect(
+            url_for("attendance")
+        )
+
+    except Exception as error:
+
+        if session_id is not None:
+
+            try:
+                end_attendance_session(
+                    session_id
+                )
+            except Exception:
+                pass
+
+        flash(
+            f"Could not start browser attendance: {error}",
+            "error"
+        )
+
+        return redirect(
+            url_for("attendance")
+        )
+
+
+@app.route(
+    "/attendance/browser/<int:session_id>/frame",
+    methods=["POST"]
+)
+def browser_attendance_frame(session_id):
+
+    if "user_id" not in session:
+        return {
+            "success": False,
+            "error": "Authentication required."
+        }, 401
+
+    active_session = (
+        get_active_attendance_session()
+    )
+
+    if (
+        active_session is None
+        or active_session["id"] != session_id
+    ):
+        return {
+            "success": False,
+            "error": "Attendance session is no longer active."
+        }, 400
+
+    state = browser_attendance_states.get(
+        session_id
+    )
+
+    if state is None:
+        return {
+            "success": False,
+            "error": "Browser attendance session not found."
+        }, 400
+
+    image_bytes = request.get_data()
+
+    if not image_bytes:
+        return {
+            "success": False,
+            "error": "No camera frame received."
+        }, 400
+
+    try:
+
+        from camera.attendance_camera import (
+            process_browser_attendance_frame
+        )
+
+        result = process_browser_attendance_frame(
+            image_bytes,
+            session_id,
+            state["marked_names_codes"],
+            state["recognition_history"]
+        )
+
+        return {
+            "success": True,
+            **result
+        }
+
+    except Exception as error:
+
+        return {
+            "success": False,
+            "error": str(error)
+        }, 500
+
+
+@app.route(
+    "/attendance/browser/<int:session_id>/end",
+    methods=["POST"]
+)
+def end_browser_attendance(session_id):
+
+    if "user_id" not in session:
+        return {
+            "success": False,
+            "error": "Authentication required."
+        }, 401
+
+    active_session = (
+        get_active_attendance_session()
+    )
+
+    if (
+        active_session is None
+        or active_session["id"] != session_id
+    ):
+        return {
+            "success": False,
+            "error": "Attendance session is no longer active."
+        }, 400
+
+    try:
+
+        end_attendance_session(
+            session_id
+        )
+
+        mark_absent_students(
+            session_id
+        )
+
+        browser_attendance_states.pop(
+            session_id,
+            None
+        )
+
+        return {
+            "success": True,
+            "redirect_url": url_for(
+                "attendance_history_detail",
+                session_id=session_id
+            )
+        }
+
+    except Exception as error:
+
+        return {
+            "success": False,
+            "error": str(error)
+        }, 500
+
 @app.route("/attendance/history")
 def attendance_history():
     if "user_id" not in session:
@@ -787,18 +1055,40 @@ def attendance_history_detail(session_id):
         attendance_session = attendance_session
     )
 
+
 @app.route("/students/register", methods=["GET","POST"])
 @admin_required
 def register_student_page():
-    if "user_id" not in session:
-        return redirect(url_for("login"))
     if request.method == "POST":
-        student_id = request.form["student_id"]
-        name = request.form["name"]
-        department = request.form.get("department")
-        semester= request.form.get("semester")
-        course_code = request.form.get("course_code")
-        registration_completed = False
+        student_id = request.form.get("student_id","").strip()
+        name = request.form.get("name","").strip()
+        department = request.form.get("department","").strip()
+
+        semester_value = request.form.get("semester","").strip()
+        semester = request.form.get("course_code","").strip()
+
+        course_code = request.form.get("course_code","").strip()
+
+        if not student_id:
+            return render_template(
+                "register.html",
+                error = "Student Id is required.",
+                student_id=student_id,
+                name=name,
+                department = department,
+                semester=semester,
+                course_code = course_code
+            )
+        if not name:
+            return render_template(
+                "register.html",
+                error = "student Name is required.",
+                student_id=student_id,
+                name=name,
+                department=department,
+                semester=semester,
+                course_code=course_code
+            )
         try:
             register_student(
                 student_id,
@@ -807,36 +1097,163 @@ def register_student_page():
                 semester,
                 course_code
             )
-            if not has_face_samples(student_id):
-                capture_face_samples(student_id,40)
-
-                if not has_face_samples(student_id):
-                    raise ValueError("Face registration was incomplete. Please capture all 40 samples.")
-
-            train_model()
-            registration_completed = True
-        except (ValueError, RuntimeError) as error:
-            if not registration_completed:
-                student = get_student_by_student_id(student_id)
-                if student:
-                    delete_student(student["id"])
-                shutil.rmtree(
-                    get_student_face_directory(student_id),
-                    ignore_errors=True
-                )
+        except Exception as error:
             return render_template(
                 "register.html",
-                error=str(error),
+                error = f"Student registration failed: {error}",
                 student_id=student_id,
                 name=name,
                 department=department,
-                semester=semester,
+                semester = semester,
                 course_code=course_code
             )
-        flash("Student registered successfully.", "success")
-        return redirect(url_for("students"))
-    
+        return render_template(
+            "register.html",
+            capture_mode =True,
+            registered_student_id = student_id,
+            registered_student_name=name,
+            required_samples = 40
+        )
+        
     return render_template("register.html")
+
+@app.route("/students/<string:student_code>/face/capture", methods = ["POST"])
+@admin_required
+def capture_student_face(student_code):
+    from recognition.face_registration import(
+        save_browser_face_sample
+    )
+    student = get_student_by_student_id(student_code)
+    if student is None:
+        return {
+            "success":False,
+            "error":"student not found."
+        }, 404
+    if student["active"]!=1:
+        return {
+            "success":False,
+            "error":"Cannot capture face data for an archived student."
+        },400
+
+    image_bytes = request.get_data()
+    if not image_bytes:
+        return {
+            "success":False,
+            "error":"No image data was received."
+        },400
+    
+    try:
+        result = save_browser_face_sample(
+            student_code,
+            image_bytes,
+            40
+        )
+        return{
+            "success":True,
+            **result
+        }
+    except Exception as error:
+        return {
+            "success": False,
+            "error":str(error)
+        }, 500
+
+
+@app.route("/students/<student_code>/face/complete",methods=["POST"])
+@admin_required
+def complete_student_face_registration(student_code):
+
+    student = get_student_by_student_id(
+        student_code
+    )
+
+    if student is None:
+        return {
+            "success": False,
+            "error": "Student not found."
+        }, 404
+
+    if student["active"] != 1:
+        return {
+            "success": False,
+            "error": (
+                "Cannot complete face registration "
+                "for an archived student."
+            )
+        }, 400
+
+    try:
+
+        from recognition.face_registration import (
+            get_face_update_staging_directory,
+            get_face_update_sample_count,
+            commit_face_update
+        )
+
+        staging_directory = (
+            get_face_update_staging_directory(
+                student_code
+            )
+        )
+
+        # Existing-student browser update.
+        if os.path.isdir(staging_directory):
+
+            staged_count = (
+                get_face_update_sample_count(
+                    student_code
+                )
+            )
+
+            if staged_count < 40:
+                return {
+                    "success": False,
+                    "error": (
+                        f"Only {staged_count}/40 "
+                        "face samples captured."
+                    )
+                }, 400
+
+            def train_and_reload():
+                train_model()
+                reload_model()
+
+            commit_face_update(
+                student_code,
+                train_and_reload
+            )
+
+        # New-student browser registration.
+        else:
+
+            if not has_face_samples(
+                student_code
+            ):
+                return {
+                    "success": False,
+                    "error": "No face samples were found."
+                }, 400
+
+            train_model()
+            reload_model()
+
+        return {
+            "success": True,
+            "message": (
+                "Face registration completed and "
+                "model trained successfully."
+            )
+        }
+
+    except Exception as error:
+
+        return {
+            "success": False,
+            "error": (
+                f"Model training failed: {error}"
+            )
+        }, 500
+
 
 def test_update_student_face(monkeypatch):
 

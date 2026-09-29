@@ -2,7 +2,10 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0"
+    >
 
     <title>Register Student - AI Attendance System</title>
 
@@ -10,111 +13,653 @@
         rel="stylesheet"
         href="{{ url_for('static', filename='css/style.css') }}"
     >
+
+    <style>
+        .camera-container {
+            max-width: 760px;
+            margin: 0 auto;
+        }
+
+        .camera-card {
+            background: #ffffff;
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+        }
+
+        #video {
+            width: 100%;
+            max-width: 720px;
+            display: block;
+            margin: 0 auto;
+            border-radius: 10px;
+            background: #111;
+        }
+
+        #canvas {
+            display: none;
+        }
+
+        .capture-status {
+            margin-top: 20px;
+            text-align: center;
+        }
+
+        .progress-wrapper {
+            margin-top: 15px;
+            width: 100%;
+            background: #e5e7eb;
+            border-radius: 999px;
+            overflow: hidden;
+        }
+
+        .progress-bar {
+            width: 0%;
+            height: 14px;
+            transition: width 0.3s ease;
+        }
+
+        .status-message {
+            margin-top: 12px;
+            min-height: 24px;
+        }
+
+        .camera-actions {
+            margin-top: 20px;
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+    </style>
 </head>
 
 <body>
 
 <div class="container">
 
-    <div class="page-header">
-        <h1>Register New Student</h1>
-        <p>Add a student to the AI Attendance System.</p>
-    </div>
+    {% if capture_mode %}
 
-    {% if error %}
-        <div class="alert alert-error">
-            {{ error }}
+        <div class="page-header">
+            <h1>
+                {% if replace_existing %}
+                    Update Face Data
+                {% else %}
+                    Capture Face Data
+                {% endif %}
+            </h1>
+
+            <p>
+                {% if replace_existing %}
+                    Updating face data for:
+                {% else %}
+                    Registering:
+                {% endif %}
+
+                <strong>{{ registered_student_name }}</strong>
+                ({{ registered_student_id }})
+            </p>
         </div>
+
+        <div
+            class="camera-container"
+            id="cameraContainer"
+            data-student-code="{{ registered_student_id }}"
+            data-required-samples="{{ required_samples }}"
+            data-replace-existing="{{ 'true' if replace_existing|default(false) else 'false' }}"
+        >
+
+            <div class="camera-card">
+
+                <video
+                    id="video"
+                    autoplay
+                    playsinline
+                    muted
+                ></video>
+
+                <canvas id="canvas"></canvas>
+
+                <div class="capture-status">
+
+                    <h2>
+                        Samples:
+                        <span id="sampleCount">0</span>
+                        /
+                        {{ required_samples }}
+                    </h2>
+
+                    <div class="progress-wrapper">
+                        <div
+                            id="progressBar"
+                            class="progress-bar"
+                        ></div>
+                    </div>
+
+                    <div
+                        id="statusMessage"
+                        class="status-message"
+                    >
+                        Starting camera...
+                    </div>
+
+                </div>
+
+                <div class="camera-actions">
+
+                    <button
+                        type="button"
+                        id="startButton"
+                        class="btn btn-primary"
+                    >
+                        Start Camera
+                    </button>
+
+                    <button
+                        type="button"
+                        id="stopButton"
+                        class="btn btn-secondary"
+                        disabled
+                    >
+                        Stop Camera
+                    </button>
+
+                </div>
+
+            </div>
+
+        </div>
+
+        <script>
+            const video = document.getElementById("video");
+            const canvas = document.getElementById("canvas");
+
+            const sampleCountElement =
+                document.getElementById("sampleCount");
+
+            const progressBar =
+                document.getElementById("progressBar");
+
+            const statusMessage =
+                document.getElementById("statusMessage");
+
+            const startButton =
+                document.getElementById("startButton");
+
+            const stopButton =
+                document.getElementById("stopButton");
+
+            const cameraContainer =
+                document.getElementById("cameraContainer");
+
+            const studentCode =
+                cameraContainer.dataset.studentCode;
+
+            const requiredSamples =
+                Number(cameraContainer.dataset.requiredSamples);
+
+            let replaceExisting =
+                cameraContainer.dataset.replaceExisting === "true";
+
+            let stream = null;
+            let captureTimer = null;
+            let currentCount = 0;
+            let capturing = false;
+            let requestInProgress = false;
+
+
+            function setStatus(message) {
+                statusMessage.textContent = message;
+            }
+
+
+            function updateProgress(count) {
+
+                currentCount = count;
+
+                sampleCountElement.textContent = count;
+
+                const percentage =
+                    Math.min(
+                        100,
+                        (count / requiredSamples) * 100
+                    );
+
+                progressBar.style.width =
+                    percentage + "%";
+            }
+
+
+            async function startCamera() {
+
+                if (capturing) {
+                    return;
+                }
+
+                if (replaceExisting) {
+
+                    try {
+
+                        setStatus(
+                            "Preparing face re-registration..."
+                        );
+
+                        const response = await fetch(
+                            `/students/${encodeURIComponent(studentCode)}/face/prepare-update`,
+                            {
+                                method: "POST"
+                            }
+                        );
+
+                        const result = await response.json();
+
+                        if (!response.ok || !result.success) {
+
+                            setStatus(
+                                result.error ||
+                                "Could not prepare face re-registration."
+                            );
+
+                            return;
+                        }
+
+                        replaceExisting = false;
+
+                        updateProgress(0);
+
+                        setStatus(
+                            "Previous face samples cleared. Starting camera..."
+                        );
+
+                    } catch (error) {
+
+                        console.error(error);
+
+                        setStatus(
+                            "Could not prepare face re-registration."
+                        );
+
+                        return;
+                    }
+                }
+
+                try {
+
+                    stream = await navigator.mediaDevices.getUserMedia({
+                        video: {
+                            width: {
+                                ideal: 1280
+                            },
+                            height: {
+                                ideal: 720
+                            },
+                            facingMode: "user"
+                        },
+                        audio: false
+                    });
+
+                    video.srcObject = stream;
+
+                    capturing = true;
+
+                    startButton.disabled = true;
+                    stopButton.disabled = false;
+
+                    setStatus(
+                        "Camera started. Look directly at the camera."
+                    );
+
+                    captureTimer = setInterval(
+                        captureFrame,
+                        800
+                    );
+
+                } catch (error) {
+
+                    console.error(error);
+
+                    setStatus(
+                        "Camera access failed. Please allow camera permission."
+                    );
+                }
+            }
+
+
+            function stopCamera() {
+
+                capturing = false;
+
+                if (captureTimer) {
+                    clearInterval(captureTimer);
+                    captureTimer = null;
+                }
+
+                if (stream) {
+
+                    stream.getTracks().forEach(
+                        track => track.stop()
+                    );
+
+                    stream = null;
+                }
+
+                video.srcObject = null;
+
+                startButton.disabled = false;
+                stopButton.disabled = true;
+            }
+
+
+            async function captureFrame() {
+
+                if (
+                    !capturing ||
+                    requestInProgress ||
+                    currentCount >= requiredSamples
+                ) {
+                    return;
+                }
+
+                if (
+                    video.videoWidth === 0 ||
+                    video.videoHeight === 0
+                ) {
+                    return;
+                }
+
+                requestInProgress = true;
+
+                canvas.width = video.videoWidth;
+                canvas.height = video.videoHeight;
+
+                const context =
+                    canvas.getContext("2d");
+
+                context.drawImage(
+                    video,
+                    0,
+                    0,
+                    canvas.width,
+                    canvas.height
+                );
+
+                canvas.toBlob(
+                    async function(blob) {
+
+                        try {
+
+                            const response =
+                                await fetch(
+                                    `/students/${encodeURIComponent(studentCode)}/face/capture`,
+                                    {
+                                        method: "POST",
+                                        headers: {
+                                            "Content-Type": "image/jpeg"
+                                        },
+                                        body: blob
+                                    }
+                                );
+
+                            const result =
+                                await response.json();
+
+                            if (!result.success) {
+
+                                setStatus(
+                                    result.error ||
+                                    "Face capture failed."
+                                );
+
+                                return;
+                            }
+
+                            updateProgress(
+                                result.count
+                            );
+
+                            if (result.saved) {
+
+                                setStatus(
+                                    `Face sample saved: ${result.count}/${result.required}`
+                                );
+
+                            } else if (
+                                result.reason === "no_face"
+                            ) {
+
+                                setStatus(
+                                    "No face detected. Move into the camera view."
+                                );
+
+                            } else if (
+                                result.reason === "multiple_faces"
+                            ) {
+
+                                setStatus(
+                                    "Multiple faces detected. Only one person should be visible."
+                                );
+
+                            } else {
+
+                                setStatus(
+                                    "Adjust your position and lighting."
+                                );
+                            }
+
+
+                            if (result.completed) {
+
+                                stopCamera();
+
+                                setStatus(
+                                    "40 face samples captured. Training model..."
+                                );
+
+                                await completeRegistration();
+                            }
+
+                        } catch (error) {
+
+                            console.error(error);
+
+                            setStatus(
+                                "Could not communicate with the server."
+                            );
+
+                        } finally {
+
+                            requestInProgress = false;
+                        }
+
+                    },
+                    "image/jpeg",
+                    0.85
+                );
+            }
+
+
+            async function completeRegistration() {
+
+                try {
+
+                    const response =
+                        await fetch(
+                            `/students/${encodeURIComponent(studentCode)}/face/complete`,
+                            {
+                                method: "POST"
+                            }
+                        );
+
+                    const result =
+                        await response.json();
+
+                    if (!result.success) {
+
+                        setStatus(
+                            result.error ||
+                            "Model training failed."
+                        );
+
+                        return;
+                    }
+
+                    setStatus(
+                        "Registration complete. Redirecting..."
+                    );
+
+                    setTimeout(
+                        function() {
+                            window.location.href =
+                                "{{ url_for('students') }}";
+                        },
+                        1200
+                    );
+
+                } catch (error) {
+
+                    console.error(error);
+
+                    setStatus(
+                        "Model training request failed."
+                    );
+                }
+            }
+
+
+            startButton.addEventListener(
+                "click",
+                startCamera
+            );
+
+            stopButton.addEventListener(
+                "click",
+                stopCamera
+            );
+
+
+            window.addEventListener(
+                "beforeunload",
+                stopCamera
+            );
+
+        </script>
+
+    {% else %}
+
+        <div class="page-header">
+            <h1>Register New Student</h1>
+
+            <p>
+                Add a student to the AI Attendance System.
+            </p>
+        </div>
+
+        {% if error %}
+            <div class="alert alert-error">
+                {{ error }}
+            </div>
+        {% endif %}
+
+        <div class="form-card">
+
+            <form method="POST">
+
+                <div class="form-group">
+                    <label for="student_id">
+                        Student ID
+                    </label>
+
+                    <input
+                        type="text"
+                        id="student_id"
+                        name="student_id"
+                        value="{{ student_id or '' }}"
+                        placeholder="Example: 2024591111"
+                        required
+                    >
+                </div>
+
+                <div class="form-group">
+                    <label for="name">
+                        Name
+                    </label>
+
+                    <input
+                        type="text"
+                        id="name"
+                        name="name"
+                        value="{{ name or '' }}"
+                        placeholder="Enter student's full name"
+                        required
+                    >
+                </div>
+
+                <div class="form-group">
+                    <label for="department">
+                        Department
+                    </label>
+
+                    <input
+                        type="text"
+                        id="department"
+                        name="department"
+                        value="{{ department or '' }}"
+                        placeholder="Example: Computer Science"
+                    >
+                </div>
+
+                <div class="form-group">
+                    <label for="semester">
+                        Semester
+                    </label>
+
+                    <input
+                        type="number"
+                        id="semester"
+                        name="semester"
+                        value="{{ semester or '' }}"
+                        min="1"
+                        placeholder="Example: 3"
+                    >
+                </div>
+
+                <div class="form-group">
+                    <label for="course_code">
+                        Course Code
+                    </label>
+
+                    <input
+                        type="text"
+                        id="course_code"
+                        name="course_code"
+                        value="{{ course_code or '' }}"
+                        placeholder="Example: CS301"
+                    >
+                </div>
+
+                <div class="form-actions">
+
+                    <button
+                        type="submit"
+                        class="btn btn-primary"
+                    >
+                        Continue to Face Registration
+                    </button>
+
+                    <a
+                        href="{{ url_for('students') }}"
+                        class="btn btn-secondary"
+                    >
+                        Cancel
+                    </a>
+
+                </div>
+
+            </form>
+
+        </div>
+
     {% endif %}
-
-    <div class="form-card">
-
-        <form method="POST">
-
-            <div class="form-group">
-                <label for="student_id">Student ID</label>
-
-                <input
-                    type="text"
-                    id="student_id"
-                    name="student_id"
-                    value="{{ student_id or '' }}"
-                    placeholder="Example: 2024591111"
-                    required
-                >
-            </div>
-
-            <div class="form-group">
-                <label for="name">Name</label>
-
-                <input
-                    type="text"
-                    id="name"
-                    name="name"
-                    value="{{ name or '' }}"
-                    placeholder="Enter student's full name"
-                    required
-                >
-            </div>
-
-            <div class="form-group">
-                <label for="department">Department</label>
-
-                <input
-                    type="text"
-                    id="department"
-                    name="department"
-                    value="{{ department or '' }}"
-                    placeholder="Example: Computer Science"
-                >
-            </div>
-
-            <div class="form-group">
-                <label for="semester">Semester</label>
-
-                <input
-                    type="number"
-                    id="semester"
-                    name="semester"
-                    value="{{ semester or '' }}"
-                    min="1"
-                    placeholder="Example: 3"
-                >
-            </div>
-
-            <div class="form-group">
-                <label for="course_code">Course Code</label>
-
-                <input
-                    type="text"
-                    id="course_code"
-                    name="course_code"
-                    value="{{ course_code or '' }}"
-                    placeholder="Example: CS301"
-                >
-            </div>
-
-            <div class="form-actions">
-
-                <button
-                    type="submit"
-                    class="btn btn-primary"
-                >
-                    Register Student
-                </button>
-
-                <a
-                    href="/students"
-                    class="btn btn-secondary"
-                >
-                    Cancel
-                </a>
-
-            </div>
-
-        </form>
-
-    </div>
 
 </div>
 
