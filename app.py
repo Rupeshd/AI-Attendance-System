@@ -10,7 +10,8 @@ from database.database import (get_all_students,
                                get_student_by_id,
                                get_active_attendance_session,
                                complete_attendance_session,
-                               get_attendance_session)
+                               get_attendance_session,
+                               get_paginated_attendance_sessions)
 from student.student_manager import register_student
 from recognition.face_registration import capture_face_samples
 from recognition.face_encoding import has_face_samples, get_student_face_directory
@@ -353,50 +354,108 @@ def change_password():
 @app.route("/reports")
 @admin_required
 def reports():
+
     if "user_id" not in session:
         return redirect(url_for("login"))
 
-    sessions = get_all_attendance_sessions()
+    from database.database import (
+        get_paginated_attendance_sessions,
+        get_attendance_session_count,
+        get_overall_attendance_total
+    )
+
+    page = request.args.get("page", 1, type=int)
+
+    if page < 1:
+        page = 1
+
+    per_page = 50
+
+    total_sessions = get_attendance_session_count()
+
+    total_pages = (
+        (total_sessions + per_page - 1) // per_page
+        if total_sessions > 0
+        else 1
+    )
+
+    if page > total_pages:
+        page = total_pages
+
+    sessions = get_paginated_attendance_sessions(
+        page,
+        per_page
+    )
+
     overall_totals = get_overall_attendance_total()
+
     attendance_percentage = 0
-    if overall_totals["total_records"]>0:
-        attendance_percentage=(
-            overall_totals["present"]/overall_totals["total_records"])*100
-    session_counts = {}
+
+    if overall_totals["total_records"] > 0:
+
+        attendance_percentage = (
+            overall_totals["present"]
+            / overall_totals["total_records"]
+        ) * 100
 
     student_summaries = {}
-    for student in get_all_students():
+
+    students = get_all_students()
+
+    for student in students:
+
         student_id = student["id"]
 
-        summary = get_student_attendance_summary(student_id)
+        summary = get_student_attendance_summary(
+            student_id
+        )
 
-        if summary["total_classes"]>0:
-            student_percentage =(
+        if summary["total_classes"] > 0:
+
+            student_percentage = (
                 summary["present_count"]
-                /summary["total_classes"]
-            )*100
+                / summary["total_classes"]
+            ) * 100
+
         else:
+
             student_percentage = 0
 
         student_summaries[student_id] = {
-            "total_classes": summary["total_classes"],
-            "present_count": summary["present_count"],
-            "absent_count": summary["absent_count"],
-            "attendance_percentage": student_percentage
-        }
 
-    for attendance_session in sessions:
-        session_id = attendance_session["id"]
-        session_counts[session_id] = get_attendance_counts_for_session(session_id)
+            "total_classes":
+                summary["total_classes"],
+
+            "present_count":
+                summary["present_count"],
+
+            "absent_count":
+                summary["absent_count"],
+
+            "attendance_percentage":
+                student_percentage
+        }
 
     return render_template(
         "reports.html",
+
         sessions=sessions,
-        session_counts=session_counts,
+
         overall_totals=overall_totals,
+
         attendance_percentage=attendance_percentage,
+
         student_summaries=student_summaries,
-        students=get_all_students()
+
+        students=students,
+
+        total_sessions=total_sessions,
+
+        current_page=page,
+
+        total_pages=total_pages,
+
+        per_page=per_page
     )
 
 @app.route("/reports/export")

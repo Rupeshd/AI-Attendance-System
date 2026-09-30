@@ -879,6 +879,76 @@ def get_all_audit_logs():
 
     return logs
 
+def get_paginated_attendance_sessions(
+    page,
+    per_page=50
+):
+
+    offset = (page - 1) * per_page
+
+    connection = get_connection()
+    cursor = connection.cursor()
+
+    cursor.execute(
+        """
+        SELECT
+            attendance_sessions.id,
+            attendance_sessions.date,
+            attendance_sessions.start_time,
+            attendance_sessions.end_time,
+            attendance_sessions.status,
+
+            COALESCE(
+                SUM(
+                    CASE
+                        WHEN attendance.status = 'Present'
+                        THEN 1
+                        ELSE 0
+                    END
+                ),
+                0
+            ) AS present,
+
+            COALESCE(
+                SUM(
+                    CASE
+                        WHEN attendance.status = 'Absent'
+                        THEN 1
+                        ELSE 0
+                    END
+                ),
+                0
+            ) AS absent
+
+        FROM attendance_sessions
+
+        LEFT JOIN attendance
+            ON attendance.session_id =
+               attendance_sessions.id
+
+        GROUP BY
+            attendance_sessions.id,
+            attendance_sessions.date,
+            attendance_sessions.start_time,
+            attendance_sessions.end_time,
+            attendance_sessions.status
+
+        ORDER BY
+            attendance_sessions.date DESC,
+            attendance_sessions.id DESC
+
+        LIMIT ?
+        OFFSET ?
+        """,
+        (per_page, offset)
+    )
+
+    sessions = cursor.fetchall()
+
+    connection.close()
+
+    return sessions
+
 
 if __name__ == "__main__":
     initialize_database()

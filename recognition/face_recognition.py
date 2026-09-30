@@ -17,12 +17,17 @@ label_map={}
 def reload_model():
     global recognizer
     global label_map
+    
+    if not os.path.exists(TRAINER_PATH):
+        print("No trained model found. Registeration is required.")
+        return False
 
     recognizer = cv2.face.LBPHFaceRecognizer_create()
     recognizer.read(TRAINER_PATH)
 
     _,_, label_map = load_training_data()
 reload_model()
+
 
 from collections import deque
 recognition_history = deque(maxlen = 5)

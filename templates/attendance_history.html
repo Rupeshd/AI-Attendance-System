@@ -21,102 +21,108 @@
         <p>Review previous attendance sessions and their results.</p>
     </div>
 
-    {% if sessions %}
+        <div class="attendance-history-container">
 
-        <div class="table-container">
+            {% if sessions %}
 
-            <table class="report-table">
+                <table class="report-table">
 
-                <thead>
-                    <tr>
-                        <th>Session ID</th>
-                        <th>Date</th>
-                        <th>Start Time</th>
-                        <th>End Time</th>
-                        <th>Status</th>
-                        <th>Present</th>
-                        <th>Absent</th>
-                        <th>Details</th>
-                    </tr>
-                </thead>
+                    <thead>
 
-                <tbody>
+                        <tr>
+                            <th>Session ID</th>
+                            <th>Date</th>
+                            <th>Start Time</th>
+                            <th>End Time</th>
+                            <th>Status</th>
+                            <th>Present</th>
+                            <th>Absent</th>
+                            <th>Action</th>
+                        </tr>
 
-                    {% for attendance_session in sessions %}
+                    </thead>
 
-                    <tr>
+                    <tbody>
 
-                        <td>
-                            <strong>
-                                #{{ attendance_session["id"] }}
-                            </strong>
-                        </td>
+                        {% for attendance_session in sessions %}
 
-                        <td>
-                            {{ attendance_session["date"] }}
-                        </td>
+                            {% set session_id = attendance_session["id"] %}
+                            {% set counts = session_counts[session_id] %}
 
-                        <td>
-                            {{ attendance_session["start_time"] }}
-                        </td>
+                            <tr>
 
-                        <td>
-                            {{ attendance_session["end_time"] or "-" }}
-                        </td>
+                                <td>
+                                    {{ session_id }}
+                                </td>
 
-                        <td>
-                            <span class="session-status {{ attendance_session['status']|lower }}">
-                                {{ attendance_session["status"] }}
-                            </span>
-                        </td>
+                                <td>
+                                    {{ attendance_session["date"] }}
+                                </td>
 
-                        <td class="present-count">
-                            {{ session_counts[attendance_session["id"]]["present"] }}
-                        </td>
+                                <td>
+                                    {{ attendance_session["start_time"] }}
+                                </td>
 
-                        <td class="absent-count">
-                            {{ session_counts[attendance_session["id"]]["absent"] }}
-                        </td>
+                                <td>
+                                    {{ attendance_session["end_time"] or "-" }}
+                                </td>
 
-                        <td>
-                            <a
-                                href="/attendance/history/{{ attendance_session['id'] }}"
-                                class="btn btn-secondary btn-small"
-                            >
-                                View
-                            </a>
-                        </td>
+                                <td>
+                                    {{ attendance_session["status"] }}
+                                </td>
 
-                    </tr>
+                                <td>
+                                    {{ counts["present"] }}
+                                </td>
 
-                    {% endfor %}
+                                <td>
+                                    {{ counts["absent"] }}
+                                </td>
 
-                </tbody>
+                                <td>
 
-            </table>
+                                    <a
+                                        href="{{ url_for(
+                                            'attendance_history_detail',
+                                            session_id=session_id
+                                        ) }}"
+                                        class="btn btn-secondary"
+                                    >
+                                        View
+                                    </a>
+
+                                </td>
+
+                            </tr>
+
+                        {% endfor %}
+
+                    </tbody>
+
+                </table>
+
+            {% else %}
+
+                <div class="no-attendance-sessions">
+
+                    <div class="no-attendance-sessions-content">
+
+                        <h2>
+                            No Attendance Sessions
+                        </h2>
+
+                        <p>
+                            There are no attendance sessions
+                            to display yet.
+                        </p>
+
+                    </div>
+
+                </div>
+
+            {% endif %}
 
         </div>
-
-    {% else %}
-
-        <div class="empty-state">
-
-            <h3>No Attendance Sessions</h3>
-
-            <p>
-                No attendance sessions have been recorded yet.
-            </p>
-
-            <a
-                href="/attendance"
-                class="btn btn-primary"
-            >
-                Start Attendance
-            </a>
-
-        </div>
-
-    {% endif %}
 
     <div class="page-actions">
 

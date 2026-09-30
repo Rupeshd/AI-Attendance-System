@@ -28,8 +28,13 @@
     <div class="summary-container">
 
         <div class="summary-card">
+
             <h3>Total Sessions</h3>
-            <p>{{ sessions|length }}</p>
+
+            <p>
+                {{ total_sessions }}
+            </p>
+
         </div>
 
         <div class="summary-card">
@@ -62,11 +67,15 @@
     <div class="report-section">
 
         <div class="page-header">
+
             <h2>Attendance Sessions</h2>
+
             <p>
                 Review attendance results for each recorded session.
             </p>
+
         </div>
+
 
         {% if sessions %}
 
@@ -75,7 +84,9 @@
                 <table class="report-table">
 
                     <thead>
+
                         <tr>
+
                             <th>Session ID</th>
                             <th>Date</th>
                             <th>Start Time</th>
@@ -84,8 +95,11 @@
                             <th>Present</th>
                             <th>Absent</th>
                             <th>Details</th>
+
                         </tr>
+
                     </thead>
+
 
                     <tbody>
 
@@ -94,44 +108,71 @@
                         <tr>
 
                             <td>
+
                                 <strong>
                                     #{{ attendance_session["id"] }}
                                 </strong>
+
                             </td>
+
 
                             <td>
                                 {{ attendance_session["date"] }}
                             </td>
 
+
                             <td>
                                 {{ attendance_session["start_time"] }}
                             </td>
+
 
                             <td>
                                 {{ attendance_session["end_time"] or "-" }}
                             </td>
 
+
                             <td>
-                                <span class="session-status {{ attendance_session['status']|lower }}">
+
+                                <span
+                                    class="session-status
+                                    {{ attendance_session['status']|lower }}"
+                                >
+
                                     {{ attendance_session["status"] }}
+
                                 </span>
+
                             </td>
+
 
                             <td class="present-count">
-                                {{ session_counts[attendance_session["id"]]["present"] }}
+
+                                {{ attendance_session["present"] }}
+
                             </td>
+
 
                             <td class="absent-count">
-                                {{ session_counts[attendance_session["id"]]["absent"] }}
+
+                                {{ attendance_session["absent"] }}
+
                             </td>
 
+
                             <td>
+
                                 <a
-                                    href="{{ url_for('attendance_history_detail', session_id=attendance_session['id']) }}"
+                                    href="{{ url_for(
+                                        'attendance_history_detail',
+                                        session_id=attendance_session['id']
+                                    ) }}"
                                     class="btn btn-secondary btn-small"
                                 >
+
                                     View Details
+
                                 </a>
+
                             </td>
 
                         </tr>
@@ -141,6 +182,50 @@
                     </tbody>
 
                 </table>
+
+
+                <!-- Session Pagination -->
+
+                <div class="report-pagination">
+
+                    {% if current_page > 1 %}
+
+                        <a
+                            href="{{ url_for(
+                                'reports',
+                                page=current_page - 1
+                            ) }}"
+                            class="btn btn-secondary btn-small"
+                        >
+                            Previous
+                        </a>
+
+                    {% endif %}
+
+
+                    <span class="pagination-info">
+
+                        Page {{ current_page }}
+                        of {{ total_pages }}
+
+                    </span>
+
+
+                    {% if current_page < total_pages %}
+
+                        <a
+                            href="{{ url_for(
+                                'reports',
+                                page=current_page + 1
+                            ) }}"
+                            class="btn btn-primary btn-small"
+                        >
+                            Next
+                        </a>
+
+                    {% endif %}
+
+                </div>
 
             </div>
 
