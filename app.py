@@ -35,12 +35,13 @@ from database.database import (
     reset_user_password
 )
 from database.database import initialize_database
-from recognition.face_recognition import reload_model
+from recognition.face_recognition import known_face_database
 from auth.password import hash_password
 
 import shutil
 from dotenv import load_dotenv
 import os
+import io
 import csv
 import sqlite3
 from functools import wraps
@@ -786,7 +787,7 @@ def attendance():
     if request.method == "POST":
         try:
             session_id = start_attendance_session()
-            reload_model()
+            
         except RuntimeError as error:
             flash(str(error), "error")
             return redirect(url_for("attendance"))
@@ -831,7 +832,7 @@ def start_browser_attendance():
 
         session_id = start_attendance_session()
 
-        reload_model()
+        
 
         browser_attendance_states[
             session_id
@@ -1275,7 +1276,7 @@ def complete_student_face_registration(student_code):
 
             def train_and_reload():
                 train_model()
-                reload_model()
+                
 
             commit_face_update(
                 student_code,
@@ -1294,7 +1295,7 @@ def complete_student_face_registration(student_code):
                 }, 400
 
             train_model()
-            reload_model()
+            
 
         return {
             "success": True,

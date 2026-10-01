@@ -60,8 +60,20 @@ def test_attendance_camera_error_marks_students_absent(monkeypatch):
         )
         records = cursor.fetchall()
 
-    assert len(records) == 2
-    assert all(record["status"] == "Absent" for record in records)
+    from database.database import get_all_students
+
+    active_students = [
+        student
+        for student in get_all_students()
+        if student["active"] == 1
+    ]
+
+    assert len(records) == len(active_students)
+
+    assert all(
+        record["status"] == "Absent"
+        for record in records
+    )
 
 def test_attendance_rejects_active_session(monkeypatch):
     app_module.app.config["TESTING"] =True
@@ -881,45 +893,7 @@ def test_permanent_delete_retrains_face_model(monkeypatch):
         if student is not None:
             delete_student(student_database_id)
 
-def test_reload_model_refreshes_label_map(monkeypatch):
 
-    import recognition.face_recognition as face_recognition
-
-    app_module.app.config["TESTING"] = True
-
-    class FakeRecognizer:
-
-        def read(self, path):
-            self.path = path
-
-    fake_recognizer = FakeRecognizer()
-
-    monkeypatch.setattr(
-        face_recognition.cv2.face,
-        "LBPHFaceRecognizer_create",
-        lambda: fake_recognizer
-    )
-
-    def fake_load_training_data():
-        return [], [], {
-            1: "RUP001",
-            2: "SAM001"
-        }
-
-    monkeypatch.setattr(
-        face_recognition,
-        "load_training_data",
-        fake_load_training_data
-    )
-
-    face_recognition.reload_model()
-
-    assert face_recognition.recognizer is fake_recognizer
-
-    assert face_recognition.label_map == {
-        1: "RUP001",
-        2: "SAM001"
-    }
 
 import pytest
 

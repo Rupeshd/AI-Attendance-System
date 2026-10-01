@@ -6,7 +6,12 @@ import shutil
 import uuid
 
 from camera.camera import open_camera, release_camera
-from camera.image_processing import convert_to_grayscale, detect_faces
+from camera.image_processing import (
+    convert_to_grayscale,
+    detect_faces,
+    extract_face_region,
+    normalize_face
+)
 from recognition.face_encoding import get_student_face_directory
 
 
@@ -28,7 +33,7 @@ MODEL_FILES = [
     ),
     os.path.join(
         os.path.dirname(__file__),
-        "name.json"
+        "names.json"
     )
 ]
 
@@ -57,7 +62,7 @@ def get_face_update_staging_directory(student_id):
         str(student_id)
     )
 
-def prepare_face_updatae(student_id):
+def prepare_face_update(student_id):
     """
     Prepare a clean staging directory.
     Existing live face samples are NOT touched.
@@ -183,6 +188,8 @@ def save_browser_face_sample(
             "required": max_samples,
             "reason": "invalid_face_region"
         }
+
+    face = normalize_face(face)
 
     sample_number = current_count + 1
 
@@ -427,8 +434,19 @@ def capture_face_samples(
                 and time.time() - last_saved_time >= capture_interval
             ):
                 x, y, w, h = faces[0]
+                face = extract_face_region(
+                    gray,
+                    x,
+                    y,
+                    w,
+                    h,
+                    margin_ratio=0.20
+                )
+                if face.size == 0:
+                    raise RuntimeError("Invalid face region detected.")
+                                
 
-                face = gray[y:y + h, x:x + w]
+                face = normalize_face(face)
 
                 sample_number += 1
                 new_samples += 1

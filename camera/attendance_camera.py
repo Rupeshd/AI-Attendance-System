@@ -1,18 +1,14 @@
 import cv2
-import numpy as np
 
 from collections import Counter
 
-from recognition.face_recognition import recognize_face
+from recognition.face_recognition import (
+    recognize_faces_in_frame
+)
 
 from camera.camera import (
     open_camera,
     release_camera
-)
-
-from camera.image_processing import (
-    convert_to_grayscale,
-    detect_faces
 )
 
 from attendance.attendance_manager import (
@@ -24,80 +20,294 @@ from database.database import (
 )
 
 def run_camera_attendance(session_id):
+
     camera = open_camera()
+
     marked_names_codes = set()
+
     recognition_history = {}
-    cv2.namedWindow("Attendance Camera",cv2.WINDOW_NORMAL)
+
+    cv2.namedWindow(
+        "Attendance Camera",
+        cv2.WINDOW_NORMAL
+    )
+
     try:
+
         while True:
+
             ret, frame = camera.read()
 
-            if not ret: 
-                raise RuntimeError("Could not read camera frame")
+            if not ret:
+                raise RuntimeError(
+                    "Could not read camera frame"
+                )
 
-            gray = convert_to_grayscale(frame)
-            faces = detect_faces(gray)
-            for (x,y,w,h) in faces:
-                face = gray[y:y+h, x:x+w]
+            # ==================================================
+            # SFace + YuNet
+            # ==================================================
 
-                student_code,confidence = recognize_face(face)
+            detections = recognize_faces_in_frame(
+                frame
+            )
 
-                if student_code is not None:
-                    history = recognition_history.setdefault(
-                        student_code,
-                        []
+            # Track which students were actually seen
+            # in this frame.
+            students_seen_this_frame = set()
+
+            for detection in detections:
+
+                student_code = (
+                    detection["student_code"]
+                )
+
+                confidence = (
+                    detection["confidence"]
+                )
+
+                x, y, w, h = (
+                    detection["box"]
+                )
+
+                # ==================================================
+                # UNKNOWN
+                # ==================================================
+
+                if student_code is None:
+
+                    display_name = "Unknown"
+
+                    cv2.rectangle(
+                        frame,
+                        (x, y),
+                        (x + w, y + h),
+                        (0, 0, 255),
+                        2
                     )
-                    history.append(student_code)
-                    if len(history)>3:
+
+                    cv2.putText(
+                        frame,
+                        f"Unknown ({confidence:.3f})",
+                        (x, max(25, y - 10)),
+                        cv2.FONT_HERSHEY_SIMPLEX,
+                        0.7,
+                        (0, 0, 255),
+                        2
+                    )
+
+                    continue
+
+                # ==================================================
+                # STUDENT INFORMATION
+                # ==================================================
+
+                student = (
+                    get_student_by_student_id(
+                        student_code
+                    )
+                )
+
+                if student is not None:
+
+                    student_name = (
+                        student["name"]
+                    )
+
+                else:
+
+                    student_name = (
+                        student_code
+                    )
+
+                # ==================================================
+                # PREVENT DUPLICATE HISTORY
+                # ==================================================
+
+                if (
+                    student_code
+                    not in students_seen_this_frame
+                ):
+
+                    students_seen_this_frame.add(
+                        student_code
+                    )
+
+                    history = (
+                        recognition_history.setdefault(
+                            student_code,
+                            []
+                        )
+                    )
+
+                    history.append(
+                        student_code
+                    )
+
+                    # Keep last 3 frames.
+                    if len(history) > 3:
+
                         history.pop(0)
 
-                    if len(history) == 3:
-                        most_common_student_code, count = Counter(
+                else:
+
+                    history = (
+                        recognition_history.get(
+                            student_code,
+                            []
+                        )
+                    )
+
+                # ==================================================
+                # DEFAULT STATUS
+                # ==================================================
+
+                status = "Recognized"
+
+                # ==================================================
+                # THREE-FRAME CONFIRMATION
+                # ==================================================
+
+                if len(history) == 3:
+
+                    most_common_student_code, count = (
+                        Counter(
                             history
                         ).most_common(1)[0]
-                        if count == 3 and most_common_student_code not in marked_names_codes:
-                            result = record_attendance_by_student_code(
+                    )
+
+                    if (
+                        count == 3
+                        and
+                        most_common_student_code
+                        not in marked_names_codes
+                    ):
+
+                        result = (
+                            record_attendance_by_student_code(
                                 session_id,
                                 most_common_student_code
                             )
-                            if result:
-                                marked_names_codes.add(most_common_student_code)
-                                recognition_history.pop(most_common_student_code,None)
-                        display_name = most_common_student_code
-                    else:
-                        display_name = student_code
+                        )
+
+                        if result:
+
+                            marked_names_codes.add(
+                                most_common_student_code
+                            )
+
+                            recognition_history.pop(
+                                most_common_student_code,
+                                None
+                            )
+
+                            status = "Present"
+
+                    elif (
+                        most_common_student_code
+                        in marked_names_codes
+                    ):
+
+                        status = "Already Present"
+
+                # ==================================================
+                # DISPLAY
+                # ==================================================
+
+                if status == "Present":
+
+                    display_name = (
+                        f"{student_name} - PRESENT"
+                    )
+
+                elif status == "Already Present":
+
+                    display_name = (
+                        f"{student_name} - PRESENT"
+                    )
+
                 else:
-                    display_name="Unknown"
+
+                    display_name = (
+                        f"{student_name}"
+                    )
+
+                # ==================================================
+                # DRAW FACE BOX
+                # ==================================================
 
                 cv2.rectangle(
                     frame,
-                    (x,y),
-                    (x+w, y+h),
-                    (0,255,0),
+                    (x, y),
+                    (x + w, y + h),
+                    (0, 255, 0),
                     2
                 )
+
+                # ==================================================
+                # NAME
+                # ==================================================
+
                 cv2.putText(
                     frame,
-                    f"{display_name} ({confidence:.1f})",
-                    (x,y-10),
+                    display_name,
+                    (
+                        x,
+                        max(25, y - 10)
+                    ),
                     cv2.FONT_HERSHEY_SIMPLEX,
                     0.7,
-                    (0,255,0),
+                    (0, 255, 0),
                     2
                 )
-            cv2.imshow("Attendance Camera", frame)
+
+                # ==================================================
+                # SFace SCORE
+                # ==================================================
+
+                cv2.putText(
+                    frame,
+                    f"Score: {confidence:.3f}",
+                    (
+                        x,
+                        y + h + 25
+                    ),
+                    cv2.FONT_HERSHEY_SIMPLEX,
+                    0.55,
+                    (0, 255, 0),
+                    2
+                )
+
+            # ==================================================
+            # SHOW CAMERA
+            # ==================================================
+
+            cv2.imshow(
+                "Attendance Camera",
+                frame
+            )
+
             cv2.setWindowProperty(
                 "Attendance Camera",
                 cv2.WND_PROP_TOPMOST,
                 1
             )
-            key = cv2.waitKey(10) & 0xFF
-            if key == ord("q") or key == ord("Q"):
-                break
-    finally:
-        release_camera(camera)
-        cv2.destroyAllWindows()
 
+            key = cv2.waitKey(10) & 0xFF
+
+            if (
+                key == ord("q")
+                or
+                key == ord("Q")
+            ):
+                break
+
+    finally:
+
+        release_camera(
+            camera
+        )
+
+        cv2.destroyAllWindows()
 
 def process_browser_attendance_frame(
     image_bytes,
@@ -106,23 +316,24 @@ def process_browser_attendance_frame(
     recognition_history
 ):
     """
-    Process one browser webcam frame.
+    Process one browser webcam frame using
+    YuNet + SFace.
 
     Multiple faces can be detected in the same frame.
+
     Each recognized student keeps an independent
     recognition history.
 
-    A student must be recognized consistently across
-    three separate frames before attendance is marked.
-
-    Each student is added to recognition history only
-    once per frame.
+    A student must be recognized consistently
+    across three frames before attendance is marked.
     """
 
     import numpy as np
     import cv2
 
-    from collections import Counter
+    # ==================================================
+    # DECODE BROWSER IMAGE
+    # ==================================================
 
     image_array = np.frombuffer(
         image_bytes,
@@ -139,32 +350,36 @@ def process_browser_attendance_frame(
             "Could not decode browser camera frame."
         )
 
-    gray = convert_to_grayscale(frame)
+    # ==================================================
+    # SFace + YuNet
+    # ==================================================
 
-    faces = detect_faces(gray)
+    sface_results = recognize_faces_in_frame(
+        frame
+    )
 
     detections = []
     newly_marked = []
 
-    # --------------------------------------------------
-    # IMPORTANT:
-    # Prevent one student from being added multiple
-    # times if the detector returns duplicate/overlapping
-    # detections for the same face in one frame.
-    # --------------------------------------------------
-
     students_seen_this_frame = set()
 
-    for (x, y, w, h) in faces:
+    # ==================================================
+    # PROCESS EVERY DETECTED FACE
+    # ==================================================
 
-        face = gray[
-            y:y + h,
-            x:x + w
+    for result in sface_results:
+
+        student_code = result[
+            "student_code"
         ]
 
-        student_code, confidence = recognize_face(
-            face
-        )
+        confidence = result[
+            "confidence"
+        ]
+
+        x, y, w, h = result[
+            "box"
+        ]
 
         # ==================================================
         # UNKNOWN FACE
@@ -178,7 +393,7 @@ def process_browser_attendance_frame(
                 "display_name": "Unknown",
                 "confidence": round(
                     float(confidence),
-                    1
+                    3
                 ),
                 "status": "Unknown",
                 "box": {
@@ -200,16 +415,22 @@ def process_browser_attendance_frame(
         )
 
         if student is not None:
-            student_name = student["name"]
+
+            student_name = student[
+                "name"
+            ]
+
         else:
+
             student_name = student_code
 
         # ==================================================
-        # DUPLICATE STUDENT IN SAME FRAME
+        # PREVENT DUPLICATE HISTORY
         # ==================================================
 
         duplicate_in_frame = (
-            student_code in students_seen_this_frame
+            student_code
+            in students_seen_this_frame
         )
 
         if not duplicate_in_frame:
@@ -219,27 +440,32 @@ def process_browser_attendance_frame(
             )
 
             # ==============================================
-            # INDEPENDENT RECOGNITION HISTORY
+            # INDEPENDENT STUDENT HISTORY
             # ==============================================
 
-            history = recognition_history.setdefault(
-                student_code,
-                []
+            history = (
+                recognition_history.setdefault(
+                    student_code,
+                    []
+                )
             )
 
-            history.append(student_code)
+            history.append(
+                student_code
+            )
 
-            # Keep only the last 3 frames.
+            # Keep only the last 3 recognized frames.
             if len(history) > 3:
+
                 history.pop(0)
 
         else:
 
-            # Use the existing history without adding
-            # another confirmation for the same frame.
-            history = recognition_history.get(
-                student_code,
-                []
+            history = (
+                recognition_history.get(
+                    student_code,
+                    []
+                )
             )
 
         status = "Recognized"
@@ -250,23 +476,29 @@ def process_browser_attendance_frame(
 
         if len(history) == 3:
 
-            most_common_student_code, count = Counter(
+            (
+                most_common_student_code,
+                count
+            ) = Counter(
                 history
             ).most_common(1)[0]
 
-            # ------------------------------------------------
-            # Student has appeared consistently in 3 frames.
-            # ------------------------------------------------
+            # ==============================================
+            # MARK ATTENDANCE
+            # ==============================================
 
             if (
                 count == 3
-                and most_common_student_code
+                and
+                most_common_student_code
                 not in marked_names_codes
             ):
 
-                result = record_attendance_by_student_code(
-                    session_id,
-                    most_common_student_code
+                result = (
+                    record_attendance_by_student_code(
+                        session_id,
+                        most_common_student_code
+                    )
                 )
 
                 if result:
@@ -286,9 +518,9 @@ def process_browser_attendance_frame(
 
                     status = "Present"
 
-            # ------------------------------------------------
-            # Already marked earlier in this session.
-            # ------------------------------------------------
+            # ==============================================
+            # ALREADY PRESENT
+            # ==============================================
 
             elif (
                 most_common_student_code
@@ -298,7 +530,7 @@ def process_browser_attendance_frame(
                 status = "Already Present"
 
         # ==================================================
-        # ADD DETECTION
+        # ADD DETECTION RESULT
         # ==================================================
 
         detections.append({
@@ -307,7 +539,7 @@ def process_browser_attendance_frame(
             "display_name": student_name,
             "confidence": round(
                 float(confidence),
-                1
+                3
             ),
             "status": status,
             "box": {
@@ -318,9 +550,9 @@ def process_browser_attendance_frame(
             }
         })
 
-    # ======================================================
-    # RETURN ALL DETECTIONS
-    # ======================================================
+    # ==================================================
+    # RETURN RESULTS
+    # ==================================================
 
     return {
         "detections": detections,
