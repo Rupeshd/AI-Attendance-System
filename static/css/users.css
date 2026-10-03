@@ -965,3 +965,14 @@ body.um-page {
 .um-reset-button {
     white-space: nowrap;
 }
+
+.um-delete-button {
+    background: #dc2626;
+    color: #ffffff;
+    border: 1px solid #dc2626;
+}
+
+.um-delete-button:hover {
+    background: #b91c1c;
+    border-color: #b91c1c;
+}

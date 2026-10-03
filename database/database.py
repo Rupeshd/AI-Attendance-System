@@ -949,6 +949,28 @@ def get_paginated_attendance_sessions(
 
     return sessions
 
+def delete_user(user_id):
+    connection = get_connection()
+    try:
+        cursor = connection.cursor()
+        #keep audit history, but remove the account refrence.
+        cursor.execute(
+            """
+            UPDATE audit_logs
+            SET user_id = NULL
+            WHERE user_id = ?
+            """,
+            (user_id,)
+        )
+        deleted = cursor.rowcount > 0
+        connection.commit()
+        return deleted 
+    except Exception:
+        connection.rollback()
+        raise
+    finally:
+        connection.close()
+
 
 if __name__ == "__main__":
     initialize_database()

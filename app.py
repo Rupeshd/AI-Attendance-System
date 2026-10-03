@@ -32,7 +32,8 @@ from database.database import (
     deactivate_user,
     reactivate_user,
     get_user_by_id,
-    reset_user_password
+    reset_user_password,
+    delete_user
 )
 from database.database import initialize_database
 from recognition.face_recognition import known_face_database
@@ -231,7 +232,50 @@ def toggle_user_status(user_id):
         flash(
             f"User '{user['username']}' has been activated.","success"
         )
-    return redirect(url_for("users"))
+    return redirect(url_for("users"))\
+
+@app.route("/users/<int:user_id>/delete", methods = ["POST"])
+@admin_required
+def delete_user_account(user_id):
+
+    user = get_user_by_id(user_id)
+
+    if user is None:
+        flash("User not found.","error")
+        return redirect(url_for("users"))
+
+    #Prevent deleting the currently logged-in account.
+
+    if user_id == session.get("user_id"):
+        flash("You cannot delete your own account.","error")
+        return redirect(url_for("users"))
+
+    # Protect the last active administrator.
+    if user["role"] == "admin" and user["active"] == 1:
+
+        active_admins = [
+                current_user
+                for current_user in get_all_user()
+                if current_user["role"] == "admin"
+                and current_user["active"] == 1
+        ]
+        if len(active_admins)<=1:
+            flash(
+                "The last active administrator cannot be deleted.","error"
+            )
+            return redirect(url_for("users"))
+        deleted = delete_user(user_id)
+
+        if deleted:
+            flash(
+                f"User'{user['username']}' was permanently deleted.","success"
+            )
+        else:
+            flash("Unable to delete user.","error")
+
+        return redirect(url_for("users"))
+
+
 
 @app.route("/users/<int:user_id>/password", methods=["POST"])
 @admin_required
