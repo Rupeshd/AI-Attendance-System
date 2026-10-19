@@ -363,6 +363,15 @@ def recognize_embedding(
     if best_student is None:
         return None, 0.0
 
+    print(
+    f"[SFace DEBUG] Best student: {best_student}, "
+    f"Similarity: {best_score:.4f}, "
+    f"Threshold: {RECOGNITION_THRESHOLD:.4f}, "
+    f"Students in DB: {len(known_face_database)}, "
+    f"Total embeddings: "
+    f"{sum(len(v) for v in known_face_database.values())}"
+)
+
     # Reject below threshold.
     if best_score < RECOGNITION_THRESHOLD:
         return None, best_score

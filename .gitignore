@@ -37,3 +37,6 @@ Thumbs.db
 .idea/
 
 *.log
+# Face-photo backups
+recognition/known_faces_backup_before_id_migration/
+
