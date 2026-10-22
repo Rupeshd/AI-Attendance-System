@@ -347,17 +347,27 @@ def recognize_embedding(
         embeddings
     ) in known_face_database.items():
 
+        student_best_score = -1.0
+
         for stored_embedding in embeddings:
 
             score = cosine_similarity(
                 live_embedding,
                 stored_embedding
             )
+            if score > student_best_score:
+                student_best_score=score
 
             if score > best_score:
-
                 best_score = score
-                best_student = student_code
+                best_sutdent = student_code
+
+            print(
+                f"[SFace DEBUG] {student_code} "
+                f"best similarity = {student_best_score:.4f}"
+                    )
+
+            
 
     # No registered faces available.
     if best_student is None:
@@ -510,6 +520,9 @@ def recognize_faces_in_frame(frame):
         })
 
     return results
+
+
+
 
 
 # ============================================================
