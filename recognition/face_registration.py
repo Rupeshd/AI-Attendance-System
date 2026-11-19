@@ -97,17 +97,24 @@ def get_face_update_sample_count(student_id):
 
 
 
+
 def save_browser_face_sample(
     student_id,
     image_bytes,
     max_samples=DEFAULT_SAMPLE_COUNT
 ):
     """
-    Process one webcam frame received from the browser.
+    Process one browser webcam frame using the same
+    YuNet detection and SFace alignment used by attendance.
 
-    Returns a dictionary describing whether a face sample
-    was saved and why it may have been rejected.
+    Saves an aligned BGR face image for SFace and LBPH.
     """
+
+    # Import here to avoid changing module import order.
+    from recognition.face_recognition import (
+        detect_faces_sface,
+        align_face
+    )
 
     staging_directory = get_face_update_staging_directory(
         student_id
@@ -138,7 +145,10 @@ def save_browser_face_sample(
             "reason": "empty_image"
         }
 
-    image_array = np.frombuffer(image_bytes, dtype=np.uint8)
+    image_array = np.frombuffer(
+        image_bytes,
+        dtype=np.uint8
+    )
 
     frame = cv2.imdecode(
         image_array,
@@ -154,9 +164,8 @@ def save_browser_face_sample(
             "reason": "invalid_image"
         }
 
-    gray = convert_to_grayscale(frame)
-
-    faces = detect_faces(gray)
+    # Use the same YuNet detector as live attendance.
+    faces = detect_faces_sface(frame)
 
     if len(faces) == 0:
         return {
@@ -176,20 +185,20 @@ def save_browser_face_sample(
             "reason": "multiple_faces"
         }
 
-    x, y, w, h = faces[0]
+    # Align using SFace's facial landmarks.
+    aligned_face = align_face(
+        frame,
+        faces[0]
+    )
 
-    face = gray[y:y + h, x:x + w]
-
-    if face.size == 0:
+    if aligned_face is None or aligned_face.size == 0:
         return {
             "saved": False,
             "completed": False,
             "count": current_count,
             "required": max_samples,
-            "reason": "invalid_face_region"
+            "reason": "alignment_failed"
         }
-
-    face = normalize_face(face)
 
     sample_number = current_count + 1
 
@@ -200,12 +209,12 @@ def save_browser_face_sample(
 
     saved = cv2.imwrite(
         file_path,
-        face
+        aligned_face
     )
 
     if not saved:
         raise RuntimeError(
-            "Could not save face image."
+            "Could not save aligned face image."
         )
 
     new_count = sample_number
@@ -217,7 +226,6 @@ def save_browser_face_sample(
         "required": max_samples,
         "reason": "face_saved"
     }
-
 
 def commit_face_update(student_id,train_and_reload):
     """

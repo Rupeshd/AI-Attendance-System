@@ -13,7 +13,9 @@ from database.database import (get_all_students,
                                get_attendance_session,
                                get_paginated_attendance_sessions)
 from student.student_manager import register_student
-from recognition.face_registration import capture_face_samples
+from recognition.face_registration import (
+    capture_face_samples,
+    )
 from recognition.face_encoding import has_face_samples, get_student_face_directory
 from recognition.trainer import train_model
 from attendance.attendance_manager import start_attendance_session, end_attendance_session
@@ -35,6 +37,9 @@ from database.database import (
     reset_user_password,
     delete_user
 )
+from recognition.face_recognition import (
+            reload_known_face_database
+        )
 from database.database import initialize_database
 from recognition.face_recognition import known_face_database
 from auth.password import hash_password
@@ -1318,8 +1323,22 @@ def complete_student_face_registration(student_code):
                     )
                 }, 400
 
+            
             def train_and_reload():
                 train_model()
+
+                database = reload_known_face_database()
+
+                student_embeddings = database.get(
+                    student_code,
+                    []
+                )
+
+                if not student_embeddings:
+                    raise RuntimeError(
+                        "SFace could not generate embeddings "
+                        "for the updated student."
+                    )
                 
 
             commit_face_update(
@@ -1338,7 +1357,22 @@ def complete_student_face_registration(student_code):
                     "error": "No face samples were found."
                 }, 400
 
+            
             train_model()
+
+            database = reload_known_face_database()
+
+            student_embeddings = database.get(
+                student_code,
+                []
+            )
+
+            if not student_embeddings:
+                raise RuntimeError(
+                    "SFace could not generate embeddings "
+                    "for the new student. Please check the "
+                    "captured face samples."
+                )
             
 
         return {

@@ -270,22 +270,31 @@ def build_known_face_database():
             if len(faces) == 0:
                 continue
 
-            # Registration images should contain
-            # one student. If multiple faces exist,
-            # use the largest face.
-            face = max(
-                faces,
-                key=lambda item:
-                item[2] * item[3]
-            )
+            
+            # New browser-registration samples are already
+            # aligned by SFace and saved as 112x112 images.
+            if image.shape[:2] == (112, 112):
+                aligned = image
 
-            aligned = align_face(
-                image,
-                face
-            )
+            else:
+                # Compatibility with older face samples.
+                faces = detect_faces_sface(image)
 
-            if aligned is None:
-                continue
+                if len(faces) == 0:
+                    continue
+
+                face = max(
+                    faces,
+                    key=lambda item: item[2] * item[3]
+                )
+
+                aligned = align_face(
+                    image,
+                    face
+                )
+
+                if aligned is None:
+                    continue
 
             embedding = get_face_embedding(
                 aligned
@@ -317,6 +326,33 @@ def build_known_face_database():
 known_face_database = (
     build_known_face_database()
 )
+
+
+def reload_known_face_database():
+    """
+    Rebuild the SFace database after student registration.
+
+    Update the existing dictionary in place so modules
+    that imported known_face_database keep the same reference.
+    """
+
+    rebuilt_database = build_known_face_database()
+
+    known_face_database.clear()
+    known_face_database.update(rebuilt_database)
+
+    total_embeddings = sum(
+        len(embeddings)
+        for embeddings in known_face_database.values()
+    )
+
+    print(
+        f"[SFace] Database refreshed: "
+        f"{len(known_face_database)} students, "
+        f"{total_embeddings} embeddings"
+    )
+
+    return known_face_database
 
 
 # ============================================================
@@ -360,7 +396,7 @@ def recognize_embedding(
 
             if score > best_score:
                 best_score = score
-                best_sutdent = student_code
+                best_student = student_code
 
             print(
                 f"[SFace DEBUG] {student_code} "
